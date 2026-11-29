@@ -133,10 +133,19 @@ def main():
         record = {"dataset": name, "objective": args.objective, "hyperparams": hp,
                   "train_frac": args.train_frac, "n_train": len(data["y"][0]),
                   "n_rare": int(rare.sum()), "runs": []}
+        partial = path + ".partial"
+        if os.path.exists(partial):
+            # A previous run died (power loss, OOM): keep its finished (seed, head) runs.
+            with open(partial) as f:
+                record["runs"] = json.load(f)["runs"]
+            print(f"[resume] {len(record['runs'])} runs from {partial}", flush=True)
+        finished = {(r["seed"], r["head"]) for r in record["runs"]}
         print(f"\n=== {name}: {n_classes} classes ({int(rare.sum())} rare), "
               f"{len(data['y'][0])} train, heads {modes}", flush=True)
         for seed in seeds:
             for spec in modes:
+                if (seed, spec) in finished:
+                    continue
                 mode, _, weight = spec.partition("@")
                 stage1 = {}
 
@@ -175,8 +184,13 @@ def main():
                       f"rec F1 {ev['f1']:.4f} AUPRC {ev['auprc']:.4f} rare {run['rare_auprc']:.4f}  "
                       f"({time.time() - t0:.0f}s)",
                       flush=True)
+                with open(partial + ".tmp", "w") as f:
+                    json.dump(record, f, default=float)
+                os.replace(partial + ".tmp", partial)
         with open(path, "w") as f:
             json.dump(record, f, indent=1, default=float)
+        if os.path.exists(partial):
+            os.remove(partial)
 
 
 if __name__ == "__main__":
