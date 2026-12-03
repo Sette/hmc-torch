@@ -123,13 +123,15 @@ def identity_mmseqs(queries, refs):
         subprocess.run(
             ["mmseqs", "easy-search", os.path.join(tmp, "q.fasta"), os.path.join(tmp, "r.fasta"), out,
              os.path.join(tmp, "work"), "-s", "7.5", "-e", "1e-3", "--max-seqs", "50",
-             "--format-output", "query,target,nident,qlen,tlen"],
+             "--format-output", "query,target,pident,alnlen,qlen,tlen"],
             check=True, capture_output=True)
         best = np.zeros(len(queries))
         with open(out, encoding="utf-8") as f:
             for line in f:
-                q, _, nident, qlen, tlen = line.split()
-                best[int(q)] = max(best[int(q)], int(nident) / min(int(qlen), int(tlen)))
+                # ``nident`` is printed as 0 by this mmseqs build: rebuild it from pident * alnlen.
+                q, _, pident, alnlen, qlen, tlen = line.split()
+                nident = float(pident) / 100.0 * int(alnlen)
+                best[int(q)] = max(best[int(q)], nident / min(int(qlen), int(tlen)))
     return best
 
 
