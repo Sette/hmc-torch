@@ -35,6 +35,12 @@ Atualize a tabela ao concluir cada spec.
 | 28 | [Artefatos no Zenodo](28-artefatos-zenodo.md) | P1 | [ ] rascunho com DOI até 15/01; publicar após 15/03 | 22, 23 |
 | 29 | [Comparação de métodos com ESM-2 (FunCat/GO)](29-esm2-comparacao-metodos.md) | P1 | [~] Fases 1–2 feitas: HMCN-F > nosso MLP ≳ C-HMCNN ≫ GBDT (`seq_FUN`/`seq_GO`); grid de HP completo: ordem se mantém; nosso MLP ≈ C-HMCNN em `seq_GO` | 25, 27 |
 | 30 | [ESM-2: todos os métodos](30-esm2-todos-os-metodos.md) | P1 | [~] adaptador feito (PR #97 + branch `feat/esm2-all-methods`); Fase 3 quase toda rodada (H-MLCL+H-KNN > C-HMCNN, < HMCN-F; rótulos/autoencoders sem ganho), faltam `label_emb` `seq_GO` e `feat_dae`/`label_ae`; Surj aguarda release e `surj-repro` | 29 |
+| 31 | [ESM-2: H-MLCL+H-KNN e DepthCal sobre o tronco do HMCN-F](31-esm2-tronco-hmcnf.md) | P2 | [~] script escrito e testado em CPU (fumaça); roda na GPU depois da fila do spec 30 |
+| 32 | [IEEE Access: figuras largas](32-access-figuras-largas.md) | P0 | [x] `figure*` (Fig. 6 e outras 6; Fig. 1 em coluna) | — |
+| 33 | [IEEE Access: tabelas de coluna](33-access-tabelas-coluna.md) | P0 | [x] 4 `resizebox` + 2 `table*` | 32 |
+| 34 | [IEEE Access: equações largas](34-access-equacoes.md) | P1 | [x] 7 equações quebradas | 33 |
+| 35 | [IEEE Access: resíduos do log](35-access-residuos-log.md) | P2 | [x] restos são da classe `ieeeaccess` (iguais no template) | 34 |
+| 36 | [IEEE Access: cortar páginas](36-access-cortar-paginas.md) | P2 | [ ] decisão do usuário | 35 |
 
 > **Rota atual:** IJCNN 2027 é a submissão principal (31/01/2027; notificação 15/03/2027).
 > A versão completa da KBS fica **congelada** em `docs/hmc-paper/` e será submetida em março,

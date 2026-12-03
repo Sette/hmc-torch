@@ -1,0 +1,19 @@
+\documentclass[border=2pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\begin{document}
+\begin{tikzpicture}[node distance=7mm, every node/.style={font=\small},
+  box/.style={draw, rounded corners=3pt, thick, align=left, minimum width=33mm, minimum height=8mm, fill=orange!8},
+  note/.style={draw, rounded corners=3pt, thick, align=center, minimum width=33mm, minimum height=9mm, fill=green!8},
+  arrow/.style={-{Latex[length=2mm]}, thick}
+]
+\node[box] (build) {1. Construct hierarchy};
+\node[box, below=of build] (bfs) {2. BFS ordering};
+\node[box, below=of bfs] (prop) {3. Bottom-up\\max propagation};
+\node[note, below=of prop] (cost) {\textbf{Dense baseline:} $O(C^2)$\\\textbf{Sparse formulation:} $O(C+E)$};
+\draw[arrow] (build) -- (bfs);
+\draw[arrow] (bfs) -- (prop);
+\draw[arrow] (prop) -- (cost);
+\end{tikzpicture}
+\end{document}

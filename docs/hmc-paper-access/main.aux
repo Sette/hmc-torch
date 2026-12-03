@@ -1,0 +1,221 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{silla2011hmc}
+\citation{weihs2018hmc}
+\citation{zhou2020hiagm}
+\citation{htcinfomax}
+\citation{hgclr}
+\citation{hpt}
+\citation{chmcnn}
+\citation{www2022ontology}
+\citation{chmcnn}
+\@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{section.1}\protected@file@percent }
+\citation{www2022ontology}
+\citation{silla2011hmc,cerri2014hmc}
+\citation{clus}
+\citation{miranda2023hiclass}
+\citation{weihs2018hmc}
+\citation{zhou2020hiagm}
+\citation{htcinfomax}
+\citation{himatch}
+\citation{hgclr}
+\citation{jiang2022hbgl}
+\citation{hpt}
+\citation{u2023hjcl}
+\citation{htcclip2023}
+\citation{hill2024}
+\citation{mlclknn2024}
+\citation{hcl4qc2023}
+\citation{himulcone2022}
+\citation{chmcnn}
+\citation{giunchiglia2024ccn}
+\citation{www2022ontology}
+\@writefile{toc}{\contentsline {section}{\numberline {II}Related Work}{3}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-A}}Local, Global, and Hierarchy-Aware HMC Architectures}{3}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-B}}Neuro-Symbolic Constraints and the R-Matrix}{3}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {III}Methodology: Sparse R-Matrix Constraints, Sibling-Repulsive Ontology Graphs, and Contrastive Learning}{3}{section.3}\protected@file@percent }
+\citation{specter2}
+\citation{chmcnn}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}Typed Data Contracts and Hierarchy Representations}{4}{subsection.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Feature Encoders and Classification Heads}{4}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}The R-Matrix Constraint: Training vs.\ Inference Modes}{4}{subsection.3.3}\protected@file@percent }
+\newlabel{sec:rmatrix}{{\mbox  {III-C}}{4}{The R-Matrix Constraint: Training vs.\ Inference Modes}{subsection.3.3}{}}
+\newlabel{eq:rmatrix}{{1}{4}{The R-Matrix Constraint: Training vs.\ Inference Modes}{equation.1}{}}
+\newlabel{eq:hierloss}{{2}{4}{The R-Matrix Constraint: Training vs.\ Inference Modes}{equation.2}{}}
+\newlabel{eq:reconcile}{{3}{4}{The R-Matrix Constraint: Training vs.\ Inference Modes}{equation.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-D}}Sparse R-Matrix (\texttt  {BlockDiagonalR}): Scaling to Large DAGs}{4}{subsection.3.4}\protected@file@percent }
+\newlabel{sec:sparse}{{\mbox  {III-D}}{4}{Sparse R-Matrix (\texttt {BlockDiagonalR}): Scaling to Large DAGs}{subsection.3.4}{}}
+\citation{chmcnn}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Hierarchy graph used by the sparse R-matrix formulation. The example uses ArXiv and WOS label fragments to mirror the datasets evaluated in the paper.}}{5}{figure.1}\protected@file@percent }
+\newlabel{fig:sparse_graph}{{1}{5}{Hierarchy graph used by the sparse R-matrix formulation. The example uses ArXiv and WOS label fragments to mirror the datasets evaluated in the paper}{figure.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Sparse R-matrix flow. The sparse formulation processes the hierarchy bottom-up along the actual parent-child edges. The $O(C^2)$ term refers only to the dense baseline; the sparse formulation uses $O(C+E)$ memory.}}{5}{figure.2}\protected@file@percent }
+\newlabel{fig:sparse_flow}{{2}{5}{Sparse R-matrix flow. The sparse formulation processes the hierarchy bottom-up along the actual parent-child edges. The $O(C^2)$ term refers only to the dense baseline; the sparse formulation uses $O(C+E)$ memory}{figure.2}{}}
+\newlabel{eq:sparse_prop}{{4}{5}{Sparse R-Matrix (\texttt {BlockDiagonalR}): Scaling to Large DAGs}{equation.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-E}}Factorial Training Objectives: BCE, Hinge, and MCLoss}{5}{subsection.3.5}\protected@file@percent }
+\newlabel{eq:bce}{{5}{5}{Factorial Training Objectives: BCE, Hinge, and MCLoss}{equation.5}{}}
+\newlabel{eq:total}{{6}{5}{Factorial Training Objectives: BCE, Hinge, and MCLoss}{equation.6}{}}
+\newlabel{eq:mcloss}{{7}{5}{Factorial Training Objectives: BCE, Hinge, and MCLoss}{equation.7}{}}
+\citation{himulcone2022,hill2024,mlclknn2024}
+\citation{mlclknn2024}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-F}}Sibling-Repulsive GAE (\texttt  {SR-GAE}), Hierarchical Multi-Label Contrastive Learning (\texttt  {H-MLCL}), and Depth Calibration}{6}{subsection.3.6}\protected@file@percent }
+\newlabel{sec:method_sr_gae_depth}{{\mbox  {III-F}}{6}{Sibling-Repulsive GAE (\texttt {SR-GAE}), Hierarchical Multi-Label Contrastive Learning (\texttt {H-MLCL}), and Depth Calibration}{subsection.3.6}{}}
+\newlabel{eq:proto_cl}{{8}{6}{Sibling-Repulsive GAE (\texttt {SR-GAE}), Hierarchical Multi-Label Contrastive Learning (\texttt {H-MLCL}), and Depth Calibration}{equation.8}{}}
+\newlabel{eq:inst_cl}{{9}{6}{Sibling-Repulsive GAE (\texttt {SR-GAE}), Hierarchical Multi-Label Contrastive Learning (\texttt {H-MLCL}), and Depth Calibration}{equation.9}{}}
+\newlabel{eq:blend}{{10}{6}{Sibling-Repulsive GAE (\texttt {SR-GAE}), Hierarchical Multi-Label Contrastive Learning (\texttt {H-MLCL}), and Depth Calibration}{equation.10}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-G}}Reproducibility Protocol and Terminology}{6}{subsection.3.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Experiments}{6}{section.4}\protected@file@percent }
+\citation{specter2}
+\citation{zhou2020hiagm}
+\citation{htcinfomax}
+\citation{weihs2018hmc}
+\citation{chmcnn}
+\citation{www2022ontology}
+\citation{www2022ontology}
+\citation{hpt}
+\citation{zhou2020hiagm}
+\citation{htcinfomax}
+\citation{himatch}
+\citation{hgclr}
+\citation{hpt}
+\citation{hill2024}
+\citation{mlclknn2024}
+\citation{htcclip2023}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Datasets}{7}{subsection.4.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Dataset statistics. ArXiv and AAPD use a 64/16/20 split; the other text datasets follow their released partitions; FunCat and GO use the benchmark ARFF partitions. The \begingroup \fontseries  {b}\selectfont  Train\endgroup  column reports train$+$validation. On the ARFF datasets this is the partition of the final refit: validation files are merged back, and the four cross-domain datasets hold out 20\% of training for validation and merge it back. The text models are not refit and are trained on the training part only (ArXiv 32{,}000, WOS 30{,}070, AAPD 35{,}737, EUR-Lex 45{,}000 documents), with the validation part used for model selection. No test document is ever optimized on. RCV1-V2$^\dagger $ is a separate structural diagnostic and is not counted among the 27 primary datasets.}}{7}{table.1}\protected@file@percent }
+\newlabel{tab:datasets}{{1}{7}{Dataset statistics. ArXiv and AAPD use a 64/16/20 split; the other text datasets follow their released partitions; FunCat and GO use the benchmark ARFF partitions. The \textbf {Train} column reports train$+$validation. On the ARFF datasets this is the partition of the final refit: validation files are merged back, and the four cross-domain datasets hold out 20\% of training for validation and merge it back. The text models are not refit and are trained on the training part only (ArXiv 32{,}000, WOS 30{,}070, AAPD 35{,}737, EUR-Lex 45{,}000 documents), with the validation part used for model selection. No test document is ever optimized on. RCV1-V2$^\dagger $ is a separate structural diagnostic and is not counted among the 27 primary datasets}{table.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Methods Compared}{7}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Training Details}{7}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {V}Results}{7}{section.5}\protected@file@percent }
+\newlabel{sec:results}{{V}{7}{Results}{section.5}{}}
+\citation{hill2024}
+\citation{mlclknn2024}
+\citation{htcclip2023}
+\citation{aapd}
+\citation{eurlex57k}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Our fine-tuned model (dark blue) against published results on WOS (Table~\ref {tab:text}).}}{8}{figure.3}\protected@file@percent }
+\newlabel{fig:sota}{{3}{8}{Our fine-tuned model (dark blue) against published results on WOS (Table~\ref {tab:text})}{figure.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}Text Benchmarks}{8}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Cross-Domain Text Generalization}{8}{subsection.5.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Micro-F1 on text HMC benchmarks (mean $\pm $ std over seeds 0/42/123). \begingroup \fontseries  {b}\selectfont  Bold\endgroup  = best. \textsuperscript  {\S  }ArXiv has no canonical HMC release (published work uses different label sets, depths, and splits), so the ArXiv column reports our own split only and no published baseline. All our numbers use the validation-only protocol (threshold chosen on validation). WOS values for HiAGM, HTCInfoMax, and HiMatch are the BERT re-executions reported by HPT~\cite  {hpt}; HGCLR, HPT, HTC-CLIP, HILL, and MLCL-KNN are as reported in their papers.}}{9}{table.2}\protected@file@percent }
+\newlabel{tab:text}{{2}{9}{Micro-F1 on text HMC benchmarks (mean $\pm $ std over seeds 0/42/123). \textbf {Bold} = best. \textsuperscript {\S }ArXiv has no canonical HMC release (published work uses different label sets, depths, and splits), so the ArXiv column reports our own split only and no published baseline. All our numbers use the validation-only protocol (threshold chosen on validation). WOS values for HiAGM, HTCInfoMax, and HiMatch are the BERT re-executions reported by HPT~\cite {hpt}; HGCLR, HPT, HTC-CLIP, HILL, and MLCL-KNN are as reported in their papers}{table.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Micro-F1 on additional text HMC benchmarks (frozen SPECTER2 + R; mean $\pm $ std over seeds 0/42/123). The official AAPD split is 53{,}840/1{,}000/1{,}000; our runs re-split all 55{,}840 documents (44{,}672 train / 11{,}168 test, with 8{,}935 train documents held out for validation), so no published baseline is like-for-like and none is listed. EUR-Lex uses the standard 45{,}000/6{,}000/6{,}000 split.}}{9}{table.3}\protected@file@percent }
+\newlabel{tab:new_text}{{3}{9}{Micro-F1 on additional text HMC benchmarks (frozen SPECTER2 + R; mean $\pm $ std over seeds 0/42/123). The official AAPD split is 53{,}840/1{,}000/1{,}000; our runs re-split all 55{,}840 documents (44{,}672 train / 11{,}168 test, with 8{,}935 train documents held out for validation), so no published baseline is like-for-like and none is listed. EUR-Lex uses the standard 45{,}000/6{,}000/6{,}000 split}{table.3}{}}
+\citation{chmcnn}
+\citation{www2022ontology}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}FunCat Benchmarks: On Par with C-HMCNN}{10}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Ablation: Training Recipe on FunCat}{10}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:recipe}{{\mbox  {V-D}}{10}{Ablation: Training Recipe on FunCat}{subsection.5.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-E}}Cross-Domain Results (Enron, Diatoms, ImCLEF)}{10}{subsection.5.5}\protected@file@percent }
+\newlabel{sec:others}{{\mbox  {V-E}}{10}{Cross-Domain Results (Enron, Diatoms, ImCLEF)}{subsection.5.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-F}}GBDT vs.\ Global: Precision-Recall Trade-off}{10}{subsection.5.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-G}}Training Cost}{10}{subsection.5.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-H}}Sparse R-Matrix Validation on Gene Ontology}{10}{subsection.5.8}\protected@file@percent }
+\newlabel{sec:go_results}{{\mbox  {V-H}}{10}{Sparse R-Matrix Validation on Gene Ontology}{subsection.5.8}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces AUPRC on FunCat datasets. Standard metric per literature convention~\cite  {chmcnn}. Ours: FunCat protocol (Section~\ref {sec:recipe}), mean $\pm $ std over 3 seeds for Hinge (BCE + hinge penalty), Global (MLP + MCLoss through the sparse R, reconciled outputs), Global + GAE (Section~\ref {sec:autoenc}), and \begingroup \fontseries  {b}\selectfont  Ours + H-MLCL+H-KNN\endgroup , the validation-selected blend of the global model with contrastive $k$-NN retrieval, evaluated on trunks retrained for the paired comparison (Sections~\ref {sec:method_sr_gae_depth} and~\ref {sec:sr_gae}). \underline  {Underlined}: beats HMCN-F. \begingroup \fontseries  {b}\selectfont  Bold\endgroup : best among the verifiable methods. Hinge is reported for completeness and is not part of the Nemenyi ranking.}}{11}{table.4}\protected@file@percent }
+\newlabel{tab:funcat}{{4}{11}{AUPRC on FunCat datasets. Standard metric per literature convention~\cite {chmcnn}. Ours: FunCat protocol (Section~\ref {sec:recipe}), mean $\pm $ std over 3 seeds for Hinge (BCE + hinge penalty), Global (MLP + MCLoss through the sparse R, reconciled outputs), Global + GAE (Section~\ref {sec:autoenc}), and \textbf {Ours + H-MLCL+H-KNN}, the validation-selected blend of the global model with contrastive $k$-NN retrieval, evaluated on trunks retrained for the paired comparison (Sections~\ref {sec:method_sr_gae_depth} and~\ref {sec:sr_gae}). \underline {Underlined}: beats HMCN-F. \textbf {Bold}: best among the verifiable methods. Hinge is reported for completeness and is not part of the Nemenyi ranking}{table.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Critical Difference diagram (Friedman + Nemenyi, $\alpha =0.05$) on 8 FunCat datasets. Methods within CD$=$2.16 of each other are not significantly different. MLP+R is our MLP trained with BCE; MCLoss (ours) is the model of Table~\ref {tab:funcat}.}}{11}{figure.4}\protected@file@percent }
+\newlabel{fig:cd}{{4}{11}{Critical Difference diagram (Friedman + Nemenyi, $\alpha =0.05$) on 8 FunCat datasets. Methods within CD$=$2.16 of each other are not significantly different. MLP+R is our MLP trained with BCE; MCLoss (ours) is the model of Table~\ref {tab:funcat}}{figure.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Test AUPRC of the global model (MCLoss, sparse R, reconciled outputs) under three training recipes, mean $\pm $ std over 3 seeds. Epochs, threshold and refit follow the FunCat protocol; nothing is chosen on the test split.}}{11}{table.5}\protected@file@percent }
+\newlabel{tab:recipe}{{5}{11}{Test AUPRC of the global model (MCLoss, sparse R, reconciled outputs) under three training recipes, mean $\pm $ std over 3 seeds. Epochs, threshold and refit follow the FunCat protocol; nothing is chosen on the test split}{table.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces AUPRC on the cross-domain datasets: email classification (Enron), microscopy (Diatoms) and medical imaging (ImCLEF), all with pre-extracted ARFF features. Ours: MLP trained with BCE, the hinge penalty, or MCLoss through the sparse R, reconciled at inference, plus \begingroup \fontseries  {b}\selectfont  Ours + H-MLCL+H-KNN\endgroup  (the validation-selected blend, paired rerun; AUPRC without \texttt  {DepthCal}, F1 in the note), mean $\pm $ std over three seeds. These releases ship no validation partition, so 20\% of the training file is held out for early stopping and the threshold, and merged back for the refit; the test split is used once. Published baselines from their papers. \begingroup \fontseries  {b}\selectfont  Bold\endgroup : best.}}{12}{table.6}\protected@file@percent }
+\newlabel{tab:others}{{6}{12}{AUPRC on the cross-domain datasets: email classification (Enron), microscopy (Diatoms) and medical imaging (ImCLEF), all with pre-extracted ARFF features. Ours: MLP trained with BCE, the hinge penalty, or MCLoss through the sparse R, reconciled at inference, plus \textbf {Ours + H-MLCL+H-KNN} (the validation-selected blend, paired rerun; AUPRC without \texttt {DepthCal}, F1 in the note), mean $\pm $ std over three seeds. These releases ship no validation partition, so 20\% of the training file is held out for early stopping and the threshold, and merged back for the refit; the test split is used once. Published baselines from their papers. \textbf {Bold}: best}{table.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Performance overview across 10 representative datasets from five domains (text, FunCat, Gene Ontology, genomic, and cross-domain ARFF); the four ARFF cross-domain datasets of Table~\ref {tab:others} are enron, diatoms, imclef07a, and imclef07d. All bars use the global MLP with reconciliation on frozen or pre-extracted features, except WOS, which is the fine-tuned SPECTER2 model.}}{12}{figure.5}\protected@file@percent }
+\newlabel{fig:cross}{{5}{12}{Performance overview across 10 representative datasets from five domains (text, FunCat, Gene Ontology, genomic, and cross-domain ARFF); the four ARFF cross-domain datasets of Table~\ref {tab:others} are enron, diatoms, imclef07a, and imclef07d. All bars use the global MLP with reconciliation on frozen or pre-extracted features, except WOS, which is the fine-tuned SPECTER2 model}{figure.5}{}}
+\citation{www2022ontology}
+\citation{www2022ontology}
+\citation{kipf2016vgae}
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces Precision/recall on FunCat (avg across the 10 datasets, FunCat protocol, threshold chosen on validation).}}{13}{table.7}\protected@file@percent }
+\newlabel{tab:pr}{{7}{13}{Precision/recall on FunCat (avg across the 10 datasets, FunCat protocol, threshold chosen on validation)}{table.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {8}{\ignorespaces Training time of one run in seconds (RTX 3060; mean over datasets and seeds, with the range of per-dataset means in parentheses). GBDT runs on CPU, one run per dataset.}}{13}{table.8}\protected@file@percent }
+\newlabel{tab:gpu}{{8}{13}{Training time of one run in seconds (RTX 3060; mean over datasets and seeds, with the range of per-dataset means in parentheses). GBDT runs on CPU, one run per dataset}{table.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-I}}Reproducing Surj}{13}{subsection.5.9}\protected@file@percent }
+\newlabel{sec:surj}{{\mbox  {V-I}}{13}{Reproducing Surj}{subsection.5.9}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {9}{\ignorespaces Peak allocated GPU memory of one reconciliation step on \texttt  {seq\_GO} ($C{=}4{,}134$, $E{=}5{,}839$) on an RTX 3060 (12~GB), without and with a backward pass through the operator. ``Dense float64'' is the reference C-HMCNN operator; OOM = out of memory. The dense and sparse outputs are identical (maximum absolute difference 0).}}{14}{table.9}\protected@file@percent }
+\newlabel{tab:sparse_mem}{{9}{14}{Peak allocated GPU memory of one reconciliation step on \texttt {seq\_GO} ($C{=}4{,}134$, $E{=}5{,}839$) on an RTX 3060 (12~GB), without and with a backward pass through the operator. ``Dense float64'' is the reference C-HMCNN operator; OOM = out of memory. The dense and sparse outputs are identical (maximum absolute difference 0)}{table.9}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {10}{\ignorespaces Sparse reconciliation on the 9 Gene Ontology datasets (3,128--4,134 nodes): BCE-trained model before and after \texttt  {BlockDiagonalR} reconciliation, full protocol, mean of three seeds. $\Delta $ is the mean paired difference (reconciled minus raw).}}{14}{table.10}\protected@file@percent }
+\newlabel{tab:sparse}{{10}{14}{Sparse reconciliation on the 9 Gene Ontology datasets (3,128--4,134 nodes): BCE-trained model before and after \texttt {BlockDiagonalR} reconciliation, full protocol, mean of three seeds. $\Delta $ is the mean paired difference (reconciled minus raw)}{table.10}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-J}}Autoencoders in Our Model and the Sibling-Repulsive GAE}{14}{subsection.5.10}\protected@file@percent }
+\newlabel{sec:autoenc}{{\mbox  {V-J}}{14}{Autoencoders in Our Model and the Sibling-Repulsive GAE}{subsection.5.10}{}}
+\citation{www2022ontology}
+\@writefile{lot}{\contentsline {table}{\numberline {11}{\ignorespaces AUPRC on Gene Ontology datasets (test split, mean $\pm $ std over three seeds). Ours: MLP trained with BCE, the hinge penalty, or MCLoss through the sparse R formulation, reconciled at inference, plus \begingroup \fontseries  {b}\selectfont  Ours + H-MLCL+H-KNN\endgroup  (the validation-selected blend, paired rerun), under the FunCat protocol (dropout 0.7, batch 4, early stopping on validation, refit on training + validation). Published baselines from their papers.}}{15}{table.11}\protected@file@percent }
+\newlabel{tab:go_sota}{{11}{15}{AUPRC on Gene Ontology datasets (test split, mean $\pm $ std over three seeds). Ours: MLP trained with BCE, the hinge penalty, or MCLoss through the sparse R formulation, reconciled at inference, plus \textbf {Ours + H-MLCL+H-KNN} (the validation-selected blend, paired rerun), under the FunCat protocol (dropout 0.7, batch 4, early stopping on validation, refit on training + validation). Published baselines from their papers}{table.11}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Effect of sparse reconciliation on the BCE-trained model across the 9 Gene Ontology datasets (reconciled minus raw $\Delta $AUPRC and $\Delta $Micro-F1, mean $\pm $ std over three seeds; full protocol of Table~\ref {tab:sparse}). AUPRC improves on 8 of 9 datasets (avg +0.0016).}}{15}{figure.6}\protected@file@percent }
+\newlabel{fig:go}{{6}{15}{Effect of sparse reconciliation on the BCE-trained model across the 9 Gene Ontology datasets (reconciled minus raw $\Delta $AUPRC and $\Delta $Micro-F1, mean $\pm $ std over three seeds; full protocol of Table~\ref {tab:sparse}). AUPRC improves on 8 of 9 datasets (avg +0.0016)}{figure.6}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {V-J}1}Diagnosing and Resolving Sibling Collinearity Collapse: SR-GAE}{15}{subsubsection.5.10.1}\protected@file@percent }
+\newlabel{sec:sr_gae}{{\mbox  {V-J}1}{15}{Diagnosing and Resolving Sibling Collinearity Collapse: SR-GAE}{subsubsection.5.10.1}{}}
+\citation{himulcone2022,hcl4qc2023,hill2024}
+\@writefile{lot}{\contentsline {table}{\numberline {12}{\ignorespaces Surj as reported and as reimplemented (test AUPRC, FunCat, mean $\pm $ std over 10 seeds). ``One-hot'' is the same network without ontology learning (Surj's Table~5). All our runs have zero hierarchy violations.}}{16}{table.12}\protected@file@percent }
+\newlabel{tab:surj_repro}{{12}{16}{Surj as reported and as reimplemented (test AUPRC, FunCat, mean $\pm $ std over 10 seeds). ``One-hot'' is the same network without ontology learning (Surj's Table~5). All our runs have zero hierarchy violations}{table.12}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {13}{\ignorespaces Autoencoder screening on FunCat: validation AUPRC of the baseline (MLP + MCLoss + rec.) and difference of each variant.}}{16}{table.13}\protected@file@percent }
+\newlabel{tab:autoenc}{{13}{16}{Autoencoder screening on FunCat: validation AUPRC of the baseline (MLP + MCLoss + rec.) and difference of each variant}{table.13}{}}
+\newlabel{eq:parseval_bound}{{11}{16}{Diagnosing and Resolving Sibling Collinearity Collapse: SR-GAE}{equation.11}{}}
+\citation{www2022ontology}
+\newlabel{eq:res_gcn}{{12}{17}{Diagnosing and Resolving Sibling Collinearity Collapse: SR-GAE}{equation.12}{}}
+\newlabel{eq:sr_gae}{{13}{17}{Diagnosing and Resolving Sibling Collinearity Collapse: SR-GAE}{equation.13}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-K}}Per-Level Analysis and Consistency-Preserving Depth Calibration}{17}{subsection.5.11}\protected@file@percent }
+\newlabel{sec:perlevel}{{\mbox  {V-K}}{17}{Per-Level Analysis and Consistency-Preserving Depth Calibration}{subsection.5.11}{}}
+\newlabel{eq:depth_cal}{{14}{17}{Per-Level Analysis and Consistency-Preserving Depth Calibration}{equation.14}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {14}{\ignorespaces Ablation of our own pipeline on all 27 benchmarks. \begingroup \fontseries  {b}\selectfont  Std-GAE\endgroup  is our reimplementation of the standard full-adjacency GAE (the encoder Surj~\cite  {www2022ontology} adopts). The left block (seed 0) describes the embeddings: \begingroup \fontseries  {b}\selectfont  SibCos med / p90\endgroup  is the median and 90th-percentile sibling cosine, and \begingroup \fontseries  {b}\selectfont  Cosine Head\endgroup  is the test Micro-AUPRC of a classifier that scores classes only by cosine with the prototypes. The right block is the paired evaluation (mean of seeds 0/42/123; baseline and blends share one trunk per seed): test Micro-AUPRC of the baseline \begingroup \fontseries  {b}\selectfont  MLP+R\endgroup , of the \texttt  {H-MLCL+H-KNN} blend with \begingroup \fontseries  {b}\selectfont  SR-GAE\endgroup  prototypes, and of the same blend with \begingroup \fontseries  {b}\selectfont  random\endgroup  prototypes; and test Micro-F1 of the baseline and of the blend with \texttt  {DepthCal} switched on or off by validation F1. This table is \emph  {not} a comparison against published methods; those are in Tables~\ref {tab:text}, \ref {tab:funcat}, \ref {tab:others} and~\ref {tab:go_sota}.}}{18}{table.14}\protected@file@percent }
+\newlabel{tab:sr_gae}{{14}{18}{Ablation of our own pipeline on all 27 benchmarks. \textbf {Std-GAE} is our reimplementation of the standard full-adjacency GAE (the encoder Surj~\cite {www2022ontology} adopts). The left block (seed 0) describes the embeddings: \textbf {SibCos med / p90} is the median and 90th-percentile sibling cosine, and \textbf {Cosine Head} is the test Micro-AUPRC of a classifier that scores classes only by cosine with the prototypes. The right block is the paired evaluation (mean of seeds 0/42/123; baseline and blends share one trunk per seed): test Micro-AUPRC of the baseline \textbf {MLP+R}, of the \texttt {H-MLCL+H-KNN} blend with \textbf {SR-GAE} prototypes, and of the same blend with \textbf {random} prototypes; and test Micro-F1 of the baseline and of the blend with \texttt {DepthCal} switched on or off by validation F1. This table is \emph {not} a comparison against published methods; those are in Tables~\ref {tab:text}, \ref {tab:funcat}, \ref {tab:others} and~\ref {tab:go_sota}}{table.14}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-L}}Factorial Decomposition and Structural Predictors of Constraint Gain}{18}{subsection.5.12}\protected@file@percent }
+\newlabel{sec:ablation}{{\mbox  {V-L}}{18}{Factorial Decomposition and Structural Predictors of Constraint Gain}{subsection.5.12}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Micro-F1 by hierarchy depth on four representative datasets (BCE with reconciliation, mean of three seeds; the root is not evaluated). F1 falls moderately with depth on the two-level text hierarchies and much more on FunCat and GO, where the trend is not monotonic and the sparsest deep levels are effectively unlearnable.}}{19}{figure.7}\protected@file@percent }
+\newlabel{fig:perlevel}{{7}{19}{Micro-F1 by hierarchy depth on four representative datasets (BCE with reconciliation, mean of three seeds; the root is not evaluated). F1 falls moderately with depth on the two-level text hierarchies and much more on FunCat and GO, where the trend is not monotonic and the sparsest deep levels are effectively unlearnable}{figure.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15}{\ignorespaces R-matrix inference reconciliation ablation on representative benchmarks (BCE-trained models, mean of 3 seeds, validation-selected threshold): Micro-F1 with (\begingroup \fontseries  {b}\selectfont  R=on\endgroup ) and without (\begingroup \fontseries  {b}\selectfont  R=off\endgroup ) bottom-up reconciliation. $\Delta = \text  {R=on} - \text  {R=off}$.}}{19}{table.15}\protected@file@percent }
+\newlabel{tab:ablation}{{15}{19}{R-matrix inference reconciliation ablation on representative benchmarks (BCE-trained models, mean of 3 seeds, validation-selected threshold): Micro-F1 with (\textbf {R=on}) and without (\textbf {R=off}) bottom-up reconciliation. $\Delta = \text {R=on} - \text {R=off}$}{table.15}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {16}{\ignorespaces Full $3 \times 2$ factorial decomposition across all 27 datasets grouped by benchmark family (mean over datasets of 3-seed means under the validation-only protocol). Each training objective (BCE, Hinge, MCLoss) is evaluated using raw ($\mathbf  {P}$) and bottom-up reconciled ($\mathbf  {P}^{\text  {rec}}$) predictions.}}{19}{table.16}\protected@file@percent }
+\newlabel{tab:decomp_family}{{16}{19}{Full $3 \times 2$ factorial decomposition across all 27 datasets grouped by benchmark family (mean over datasets of 3-seed means under the validation-only protocol). Each training objective (BCE, Hinge, MCLoss) is evaluated using raw ($\mathbf {P}$) and bottom-up reconciled ($\mathbf {P}^{\text {rec}}$) predictions}{table.16}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces R-matrix mechanism decomposition on three representative benchmarks (ArXiv, \texttt  {cellcycle\_FUN}, and \texttt  {cellcycle\_GO}): plain BCE, training-time consistency loss (Eq.~\eqref  {eq:hierloss}), inference-time reconciliation (Eq.~\eqref  {eq:reconcile}), and both. Training with the consistency loss alone does not consistently outperform plain BCE, whereas inference-time reconciliation drives the gains (mean of 3 seeds, validation-only protocol).}}{20}{figure.8}\protected@file@percent }
+\newlabel{fig:decomp}{{8}{20}{R-matrix mechanism decomposition on three representative benchmarks (ArXiv, \texttt {cellcycle\_FUN}, and \texttt {cellcycle\_GO}): plain BCE, training-time consistency loss (Eq.~\eqref {eq:hierloss}), inference-time reconciliation (Eq.~\eqref {eq:reconcile}), and both. Training with the consistency loss alone does not consistently outperform plain BCE, whereas inference-time reconciliation drives the gains (mean of 3 seeds, validation-only protocol)}{figure.8}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Factorial decomposition across all four benchmark families (27 datasets, 3 seeds each): Micro-AUPRC for BCE, Hinge, and MCLoss before (raw) and after (reconciled) bottom-up propagation. MCLoss raw scores drop sharply because the max-masked training objective leaves ancestor logits undersupervised until reconciliation restores them.}}{20}{figure.9}\protected@file@percent }
+\newlabel{fig:decomp_27}{{9}{20}{Factorial decomposition across all four benchmark families (27 datasets, 3 seeds each): Micro-AUPRC for BCE, Hinge, and MCLoss before (raw) and after (reconciled) bottom-up propagation. MCLoss raw scores drop sharply because the max-masked training objective leaves ancestor logits undersupervised until reconciliation restores them}{figure.9}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-M}}Frozen ESM-2 Features: Sensitivity to Homology Between Splits}{20}{subsection.5.13}\protected@file@percent }
+\newlabel{sec:esm2_homology}{{\mbox  {V-M}}{20}{Frozen ESM-2 Features: Sensitivity to Homology Between Splits}{subsection.5.13}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {V-M}0a}Scope.}{20}{paragraph.5.13.0.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {V-M}0b}Question.}{20}{paragraph.5.13.0.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Structural predictors of reconciliation gain ($\Delta $ Micro-AUPRC from $\text  {BCE}_{\text  {raw}}$ to $\text  {BCE}_{\text  {rec}}$ across all 27 datasets). \begingroup \fontseries  {b}\selectfont  Left:\endgroup  Static fraction of positive annotations located on internal nodes shows no correlation with constraint gain (Spearman $\rho = -0.07$, $p = 0.721$). \begingroup \fontseries  {b}\selectfont  Right:\endgroup  Average score raise per evaluated node induced by bottom-up propagation correlates moderately with the AUPRC gain (Spearman $\rho = 0.49$, $p = 0.009$).}}{21}{figure.10}\protected@file@percent }
+\newlabel{fig:structure}{{10}{21}{Structural predictors of reconciliation gain ($\Delta $ Micro-AUPRC from $\text {BCE}_{\text {raw}}$ to $\text {BCE}_{\text {rec}}$ across all 27 datasets). \textbf {Left:} Static fraction of positive annotations located on internal nodes shows no correlation with constraint gain (Spearman $\rho = -0.07$, $p = 0.721$). \textbf {Right:} Average score raise per evaluated node induced by bottom-up propagation correlates moderately with the AUPRC gain (Spearman $\rho = 0.49$, $p = 0.009$)}{figure.10}{}}
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {V-M}0c}Result.}{21}{paragraph.5.13.0.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\numberline {\mbox  {V-M}0d}Limits.}{21}{paragraph.5.13.0.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-N}}Ablation: Platt Calibration on FunCat}{21}{subsection.5.14}\protected@file@percent }
+\newlabel{sec:calib}{{\mbox  {V-N}}{21}{Ablation: Platt Calibration on FunCat}{subsection.5.14}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Discussion}{21}{section.6}\protected@file@percent }
+\newlabel{sec:discussion}{{VI}{21}{Discussion}{section.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-A}}Where Hierarchical Constraints Excel---and Where They Do Not}{21}{subsection.6.1}\protected@file@percent }
+\citation{www2022ontology}
+\@writefile{lot}{\contentsline {table}{\numberline {17}{\ignorespaces Test AUPRC (micro, reconciled) with frozen ESM-2 features, by the maximum identity of each test protein to the training and validation proteins, mean $\pm $ std over 3 seeds. \begingroup \fontseries  {b}\selectfont  Tabular\endgroup : our model on the benchmark's tabular features (no ESM-2). Identity is a lower bound (Biopython). ``no ORF'': proteins without a mapped sequence.}}{22}{table.17}\protected@file@percent }
+\newlabel{tab:esm2_homology}{{17}{22}{Test AUPRC (micro, reconciled) with frozen ESM-2 features, by the maximum identity of each test protein to the training and validation proteins, mean $\pm $ std over 3 seeds. \textbf {Tabular}: our model on the benchmark's tabular features (no ESM-2). Identity is a lower bound (Biopython). ``no ORF'': proteins without a mapped sequence}{table.17}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-B}}Practical Guidance for Knowledge-Constrained HMC}{22}{subsection.6.2}\protected@file@percent }
+\citation{www2022ontology}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-C}}Limitations and Threats to Validity}{23}{subsection.6.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VII}Conclusion}{23}{section.7}\protected@file@percent }
+\bibstyle{IEEEtran}
+\bibdata{refs}
+\bibcite{silla2011hmc}{1}
+\bibcite{weihs2018hmc}{2}
+\bibcite{zhou2020hiagm}{3}
+\bibcite{htcinfomax}{4}
+\bibcite{hgclr}{5}
+\bibcite{hpt}{6}
+\bibcite{chmcnn}{7}
+\bibcite{www2022ontology}{8}
+\bibcite{cerri2014hmc}{9}
+\bibcite{clus}{10}
+\bibcite{miranda2023hiclass}{11}
+\bibcite{himatch}{12}
+\bibcite{jiang2022hbgl}{13}
+\bibcite{u2023hjcl}{14}
+\bibcite{htcclip2023}{15}
+\bibcite{hill2024}{16}
+\bibcite{mlclknn2024}{17}
+\bibcite{hcl4qc2023}{18}
+\bibcite{himulcone2022}{19}
+\bibcite{giunchiglia2024ccn}{20}
+\bibcite{specter2}{21}
+\bibcite{aapd}{22}
+\bibcite{eurlex57k}{23}
+\bibcite{kipf2016vgae}{24}
+\@writefile{toc}{\contentsline {section}{REFERENCES}{24}{section*.1}\protected@file@percent }
+\gdef \@abspage@last{24}

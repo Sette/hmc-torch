@@ -1,0 +1,2249 @@
+
+% ═══════════════════════════════════════════════════════════════════════
+\section{Introduction}
+% ═══════════════════════════════════════════════════════════════════════
+
+Hierarchical Multi-Label Classification (HMC) is a knowledge-constrained
+structured prediction task in which each instance is assigned to one or more
+nodes in a predefined class taxonomy organized as a tree or a directed acyclic
+graph (DAG)~\cite{silla2011hmc}. HMC is central to knowledge-based systems
+across scientific and industrial domains, including categorizing documents
+into scientific or legal taxonomies (ArXiv, Web of Science, EUR-Lex),
+annotating genes and proteins with functional ontologies (FunCat, Gene
+Ontology), and classifying biological specimens or medical images into
+morphological hierarchies. Every valid assignment in HMC must satisfy the
+\emph{true-path rule} (or hierarchical consistency constraint): whenever a
+class is active, all of its ancestors in the taxonomy must also be active. In
+probabilistic terms, the predicted score $p_i$ of any ancestor class $i$ must
+be at least as large as the score $p_j$ of any of its descendants $j$
+($p_i \geq p_j$).
+
+Over the past decade, the HMC literature has proposed increasingly elaborate
+mechanisms to inject this taxonomic knowledge into neural classifiers---ranging
+from recurrent level-wise propagation in HMCN~\cite{weihs2018hmc} and graph
+convolutional networks or hierarchy-aware transformers in text classification
+(HiAGM~\cite{zhou2020hiagm}, HTCInfoMax~\cite{htcinfomax},
+HGCLR~\cite{hgclr}, HPT~\cite{hpt}) to neuro-symbolic constraint layers such
+as the \textbf{R-matrix} (ancestor-closure matrix) in C-HMCNN~\cite{chmcnn}
+and ontology graph autoencoders in Surj~\cite{www2022ontology}. In most prior
+studies, the hierarchical constraint is evaluated together with a specific
+backbone architecture, a training-time consistency objective (such as
+max-constraint loss, MCLoss), and an inference-time max-propagation step. The
+exception is the ablation in the C-HMCNN paper~\cite{chmcnn}, which compares
+post-processing, the max module trained with BCE, and the max module trained
+with MCLoss on the validation splits of eight FunCat datasets and finds that
+MCLoss adds to the max module on all eight (average AUPRC 0.241 vs.\ 0.237).
+Whether that holds on the test splits, on DAG ontologies, on text, and under a
+protocol that selects every choice on validation has not been examined.
+Four questions therefore remain open:
+\begin{enumerate}
+  \item \textbf{Training vs.\ Inference Decomposition:} Does the empirical
+    benefit of the R-matrix constraint stem from shaping gradient updates via
+    a consistency loss during training, or from enforcing structural coherence
+    via bottom-up reconciliation at inference time?
+  \item \textbf{Scalability to Large DAGs:} How can exact ancestor-closure
+    reconciliation and constraint training be scaled to deep, multi-parent
+    ontologies with thousands of classes without incurring the quadratic
+    $O(C^2)$ memory and $O(B \cdot C^2)$ compute cost of a dense R-matrix?
+  \item \textbf{Structural Predictors of Constraint Gain:} Which structural
+    and predictive properties of a hierarchy explain why reconciliation yields
+    substantial gains on some benchmarks while remaining nearly neutral on
+    others?
+  \item \textbf{Ontology Embeddings, Contrastive Retrieval, and Per-Depth
+    Offsets:} Why do graph-autoencoder label embeddings fail as class
+    prototypes on a hierarchy, and does repairing their geometry, adding
+    hierarchical contrastive retrieval, or shifting scores per depth level
+    improve a classifier that is already reconciled?
+\end{enumerate}
+
+To answer these questions, we decoupled the R-matrix constraint
+from any single backbone architecture within \texttt{hmc-torch}, a controlled
+experimental framework supporting text, genomic, biological, and imaging
+modalities under a unified validation-only evaluation protocol. Throughout the
+paper, we distinguish between the \textbf{R-matrix constraint} (the
+hierarchical consistency property $\forall (i,j) \in \text{ancestor}: p_i \geq
+p_j$), the \textbf{dense R-matrix} (the explicit $C \times C$ binary ancestor
+closure matrix), and our \textbf{sparse R-matrix formulation}
+(\texttt{BlockDiagonalR}, which enforces the exact same semantics over graph
+edges in $O(C{+}E)$ space).
+
+Our main contributions are as follows:
+\begin{itemize}
+  \item \textbf{Factorial Decomposition of Training vs.\ Inference Constraints
+    (Q1):} Across 27 benchmarks spanning four domain families (text, FunCat,
+    Gene Ontology, and cross-domain ARFF), we evaluate a $3 \times 2$
+    factorial design crossing three training objectives---unconstrained binary
+    cross-entropy (BCE), BCE with a hierarchical hinge penalty, and
+    MCLoss---with raw versus reconciled inference. We show that
+    inference-time reconciliation accounts for the measured gain, which is
+    small (median $+0.0016$ Micro-AUPRC)
+    (Wilcoxon signed-rank $p = 2.1\times 10^{-7}$ on Micro-AUPRC across 26/27
+    datasets; $p = 1.3\times 10^{-6}$ on Micro-F1 across 25/27 datasets),
+    whereas training-time consistency penalties alone do not reliably improve
+    upon plain BCE and can cause raw pre-reconciliation scores under MCLoss to
+    collapse.
+  \item \textbf{Sparse $O(C{+}E)$ R-Matrix Formulation for Large DAGs (Q2):}
+    We formalize \texttt{BlockDiagonalR}, an edge-indexed sparse propagation
+    and constraint layer that replaces the $O(C^2)$ dense ancestor closure
+    matrix with $O(C{+}E)$ storage and $O(B \cdot E)$ bottom-up
+    scatter-reduction. On Gene Ontology DAGs with up to $C{=}4{,}134$ nodes
+    (4,130 evaluated) and $E{=}5{,}839$ edges (and EUR-Lex with $C{=}4{,}520$ nodes),
+    \texttt{BlockDiagonalR} guarantees zero hierarchy violations while reducing
+    structural memory by over $1{,}400\times$ (65~MB to 46~KB) and enabling
+    large-batch training where dense $R$ exhausts GPU memory.
+  \item \textbf{Structural Analysis of Reconciliation Regimes (Q3):} The
+    static structural properties we tested do not predict the size of the
+    reconciliation gain: its correlation with the fraction of positive
+    labels on internal nodes is null (Spearman $\rho = -0.07$, $p = 0.721$).
+    The gain does track how far bottom-up propagation raises internal-node
+    scores ($\rho = 0.49$, $p = 0.009$), but that quantity is observed only
+    after the classifier has been trained, so it describes the mechanism
+    rather than predicting it from the hierarchy.
+  \item \textbf{Cross-Benchmark Comparison and Reproducibility Audit of
+    Surj:} Under validation-only threshold selection, our global model
+    trained with MCLoss is within 0.003 AUPRC of C-HMCNN on FunCat (0.261
+    vs.\ 0.264; the Friedman--Nemenyi test does not separate the two) and
+    within 0.002 on Gene Ontology (0.418 vs.\ 0.420); trained with BCE it is
+    within 0.005 and 0.004, and above C-HMCNN on cross-domain benchmarks
+    (0.857 vs.\ 0.849 AUPRC; $+0.027$ on \texttt{diatoms}). A fine-tuned
+    SPECTER2 (globalE2E) reaches $0.8704 \pm 0.0040$ Micro-F1 on Web of
+    Science, against $0.8691 \pm 0.0023$ for our 3-seed reimplementation of HPT.
+    Our reimplementation and audit of Surj~\cite{www2022ontology} across 10
+    seeds and 25 validation configurations does not reproduce its reported
+    5.5--29\% gains over C-HMCNN (up to 31\% over the stronger baseline) from
+    the published specification.
+  \item \textbf{Ontology Embeddings, Contrastive Retrieval, and Per-Depth
+    Offsets (Q4), with a Negative Result:} We show that a graph autoencoder
+    trained to reconstruct the hierarchy aligns every child with its parent
+    and therefore aligns siblings with each other (median sibling cosine up
+    to 0.9995), and that a sibling-repulsive variant (\texttt{SR-GAE})
+    brings the median sibling cosine to $\le 0.038$. We then test whether
+    the repaired prototypes help a reconciled classifier, by blending its
+    scores with prototype similarities and with $k$-NN retrieval in a
+    hierarchical contrastive embedding (\texttt{H-MLCL+H-KNN}), every weight
+    chosen on validation. In a paired evaluation (3 seeds, baseline and
+    blend sharing one trunk per seed) the blend changes test Micro-AUPRC by
+    $+0.0022$ on average (higher on 25/27 datasets, lower on
+    \texttt{diatoms} by $0.0068$). Validation gives the prototype term zero
+    weight in 78 of 81 runs, and a control with random prototypes does at
+    least as well ($+0.0025$; better than \texttt{SR-GAE} on 19/27
+    datasets): the gain comes from the retrieval term, not from the
+    ontology geometry. Per-depth logit offsets (\texttt{DepthCal}) raise
+    global Micro-F1 slightly ($+0.0028$ with the blend, 24/27 datasets) but
+    lower F1 on the deepest levels of FunCat and GO (19/27 datasets
+    overall).
+\end{itemize}
+
+% ═══════════════════════════════════════════════════════════════════════
+\section{Related Work}
+% ═══════════════════════════════════════════════════════════════════════
+
+\subsection{Local, Global, and Hierarchy-Aware HMC Architectures}
+
+Early HMC methods decomposed the taxonomy into local classifiers trained per
+node, per parent, or per level~\cite{silla2011hmc,cerri2014hmc}, exemplified
+by decision-tree ensembles in CLUS-HMC~\cite{clus} and standardized software
+libraries such as HiClass~\cite{miranda2023hiclass}. Because local classifiers
+make independent decisions, their predictions frequently violate the true-path
+rule unless post-processed. Global methods address this by predicting all
+classes jointly within a single neural model: HMCN~\cite{weihs2018hmc}
+combines local level-specific outputs with a global feed-forward (HMCN-F) or
+recurrent (HMCN-R) highway across hierarchy depths.
+
+In hierarchical text classification (HTC), recent methods focus on injecting
+the label taxonomy into pretrained language models. HiAGM~\cite{zhou2020hiagm}
+couples a text encoder with a bidirectional Tree-LSTM or Graph Convolutional
+Network (GCN) over the label graph; HTCInfoMax~\cite{htcinfomax} augments
+this architecture with text--label mutual information maximization; and
+HiMatch~\cite{himatch} formulates HTC as semantic matching in a joint
+embedding space. More recent transformer-based approaches integrate graph
+structure directly into the language backbone: HGCLR~\cite{hgclr} uses
+hierarchy-guided contrastive learning to align text representations with
+positive label subgraphs, HBGL~\cite{jiang2022hbgl} injects global and local
+hierarchies directly into BERT attention masks, HPT~\cite{hpt} casts HTC as
+hierarchy-aware prompt tuning with level-wise virtual tokens, and
+HJCL~\cite{u2023hjcl} introduces instance-wise and label-wise contrastive
+objectives. Most recently, contrastive learning has been further specialized for
+hierarchical text and image taxonomies: HTC-CLIP~\cite{htcclip2023} generates
+path-guided positive samples with a structural encoder, HILL~\cite{hill2024}
+minimizes structural entropy on a hierarchy coding tree for information-lossless
+contrastive learning, MLCL-KNN~\cite{mlclknn2024} couples multi-label
+contrastive learning with $k$-nearest-neighbor retrieval at inference,
+HCL4QC~\cite{hcl4qc2023} models intra- and inter-class hierarchy contrast for
+short e-commerce queries, and HiMulConE~\cite{himulcone2022} scales pairwise
+instance contrastive penalties by tree distance in computer vision. While
+effective when rich label text or large sample batches are available, these
+methods tightly couple hierarchy encoding to domain-specific backbones, incur
+$O(B^2)$ batch contrastive overhead or synthetic sample generation, and do not
+enforce hard taxonomic consistency ($\text{GHV} = 0$) on output probabilities.
+
+\subsection{Neuro-Symbolic Constraints and the R-Matrix}
+
+To guarantee logically consistent predictions across arbitrary domains,
+Giunchiglia \& Lukasiewicz~\cite{chmcnn} introduced Coherent Hierarchical
+Multi-Label Classification Networks (C-HMCNN) and the \textbf{R-matrix}
+(ancestor-closure matrix), an $C \times C$ binary matrix where $R_{ij} = 1$ if
+and only if class $i$ is an ancestor of class $j$ (including $i=j$). Placed on
+top of a base neural network, the max-constraint module enforces
+$\forall (i,j): R_{ij}=1 \implies p_i^{\text{rec}} \geq p_j^{\text{rec}}$ and
+trains the network with max-constraint loss (MCLoss), which alters gradient
+flow by routing ancestor supervision through descendant scores. This paradigm
+was recently generalized to broader propositional logic constraints in
+Coherent-by-Construction Networks (CCN+)~\cite{giunchiglia2024ccn}. For functional
+genomics (FunCat and Gene Ontology), Surj~\cite{www2022ontology} proposed
+learning ontology representations via a graph autoencoder and scoring classes
+by cosine similarity prior to R-matrix reconciliation, reporting substantial
+AUPRC improvements over C-HMCNN; however, no reference implementation was
+released, motivating our reproducibility audit in Section~\ref{sec:surj}.
+
+Despite the widespread adoption of C-HMCNN, prior work treats the R-matrix
+module and MCLoss as a monolithic unit, materializes the dense $C \times C$
+ancestor matrix in memory, and leaves the geometric failure modes of ontology
+graph autoencoders unexplored. We advance this line of work in four ways:
+(1) we decouple training-time consistency penalties from inference-time
+reconciliation across 27 benchmarks to isolate where the empirical benefit
+originates; (2) we introduce \texttt{BlockDiagonalR}, an exact sparse
+$O(C{+}E)$ formulation that eliminates the quadratic memory bottleneck on
+large DAGs; (3) we characterize the structural conditions under which
+reconciliation improves classification performance; and (4) we test, with a
+paired control, whether sibling-repulsive ontology embeddings
+(\texttt{SR-GAE}), hierarchical contrastive retrieval
+(\texttt{H-MLCL+H-KNN}), and per-depth logit offsets (\texttt{DepthCal})
+add anything to a reconciled classifier.
+
+% ═══════════════════════════════════════════════════════════════════════
+\section{Methodology: Sparse R-Matrix Constraints, Sibling-Repulsive Ontology Graphs, and Contrastive Learning}
+% ═══════════════════════════════════════════════════════════════════════
+
+To isolate the effect of hierarchical constraints and ontology representations
+from confounding variations in data preprocessing, feature extraction, and
+threshold selection, our methodology is organized around four design
+principles: (1) \textbf{strict separation of concerns} via typed data
+contracts, (2) \textbf{explicit tree versus DAG hierarchy modeling} with both
+dense and sparse $O(C{+}E)$ constraint layers, (3) a \textbf{factorial
+decomposition of training objectives and inference reconciliation} across
+modalities, and (4) \textbf{post-hoc additions to the reconciled
+classifier}---ontology prototypes, contrastive $k$-NN retrieval, and
+per-depth offsets---each selected on validation and applied before
+bottom-up reconciliation.
+
+\subsection{Typed Data Contracts and Hierarchy Representations}
+
+Every benchmark in our study is represented as a self-contained
+\texttt{DatasetBundle} comprising three formal abstractions:
+
+\begin{enumerate}
+  \item \texttt{Split}: A dataset partition (train, validation, or
+    test) containing a feature matrix $X \in \mathbb{R}^{N \times D}$, a
+    global binary label matrix $Y \in \{0,1\}^{N \times C}$ over all $C$
+    taxonomy nodes, per-level label slices
+    $Y_{\text{local}} = [\mathbf{y}^{(0)}, \ldots, \mathbf{y}^{(L-1)}]$ across
+    $L$ hierarchy depths, and sample identifiers for deduplication verification.
+  \item \texttt{Hierarchy}: A formal representation of the class
+    taxonomy as either a single-parent \texttt{TreeHierarchy} (e.g., FunCat,
+    WOS, ArXiv) or a multi-parent \texttt{DagHierarchy} (e.g., Gene Ontology).
+    Both expose a unified graph interface---\texttt{nodes}, \texttt{levels},
+    \texttt{parents(child)}, \texttt{children(parent)},
+    \texttt{ancestors(node)}, and the ancestor closure $R$---preventing the
+    silent application of tree-only assumptions to multi-parent DAGs.
+  \item \texttt{FeatureMetadata}: Specifies the input modality
+    (tabular, text, biological expression, or vision), dimensionality, missing
+    value profile, and whether raw inputs are available for end-to-end
+    backbone fine-tuning.
+\end{enumerate}
+
+These contracts are the library's public interface. The experiments of this
+paper are run by standalone scripts (\texttt{experiments/} in the repository)
+that load the same datasets and hierarchies and share one training loop, so
+that every objective and reconciliation mode is evaluated under identical
+conditions.
+
+\subsection{Feature Encoders and Classification Heads}
+
+Feature preprocessing follows a strict two-step \texttt{fit} $\rightarrow$
+\texttt{transform} protocol on the training split so that scaling and
+imputation statistics are estimated exclusively on training data without test
+leakage:
+\begin{itemize}
+  \item \textbf{Tabular and Biological Encoders
+    (\texttt{TabularFeatureEncoder}):} Applies training-split mean imputation
+    and z-score standardization.
+  \item \textbf{Text Encoders (\texttt{TextFeatureEncoder} and E2E Backbones):}
+    Extracts 768-dimensional document representations from a pretrained
+    scientific language model (\texttt{SPECTER2-base}~\cite{specter2} with CLS
+    pooling), supporting both frozen feature extraction and end-to-end (E2E)
+    transformer fine-tuning with differential learning rates.
+\end{itemize}
+
+Downstream of the encoder, we evaluate a shared global multi-layer perceptron
+(\textbf{GlobalSigmoidHead}), $\text{MLP}(\mathbf{x}) \rightarrow \sigma(\cdot)
+\rightarrow [0,1]^C$, which predicts unconstrained scores for all $C$ classes
+jointly. The library also provides a \textbf{LocalLevelHead} with independent
+per-level MLPs; it is not part of the experiments reported here.
+
+\subsection{The R-Matrix Constraint: Training vs.\ Inference Modes}
+\label{sec:rmatrix}
+
+Given a class hierarchy with directed parent--child adjacency matrix $A \in
+\{0,1\}^{C \times C}$ (where $A_{ij}=1$ if node $i$ is a direct child of node
+$j$), the transitive ancestor closure matrix $R \in \{0,1\}^{C \times C}$~\cite{chmcnn}
+is defined as:
+\begin{equation}
+R_{ij} = \begin{cases}
+1 & \text{if } i = j \text{ or there is a directed} \\
+  & \text{path } j \rightarrow \ldots \rightarrow i \text{ (child to ancestor),} \\
+0 & \text{otherwise.}
+\end{cases}
+\label{eq:rmatrix}
+\end{equation}
+For example, in the ArXiv taxonomy, the leaf label \texttt{cs.AI} links to
+\texttt{cs} and \texttt{cs} links to \texttt{root}, yielding a two-hop path
+$\texttt{cs.AI} \rightarrow \texttt{cs} \rightarrow \texttt{root}$ and setting
+$R_{\text{root},\,\texttt{cs.AI}} = 1$. The closure $R$ thus encodes all
+reflexive and transitive ancestor--descendant pairs $(i,j)$ for which the
+true-path rule requires $p_i \geq p_j$.
+
+To disentangle how this structural knowledge affects learning and prediction,
+we expose the R-matrix constraint in two distinct, separable operating modes:
+
+\textbf{Mode 1: Training-time consistency penalty.} During optimization, given
+unconstrained per-class probabilities $p_{b,i} \in [0,1]$ for sample $b$ in a
+mini-batch of size $B$, we can penalize hierarchy violations where a descendant
+$j$ scores higher than its ancestor $i$:
+\begin{equation}
+\mathcal{L}_{\text{hier}} = \frac{1}{B \cdot |\mathcal{P}|}
+\sum_{b=1}^{B} \sum_{(i,j) \in \mathcal{P}}
+\max\left(0,\; p_{b,j} - p_{b,i} + \gamma\right),
+\label{eq:hierloss}
+\end{equation}
+where $\mathcal{P} = \{(i,j) : R_{ij}=1,\, i \neq j\}$ is the set of
+ancestor--descendant pairs and $\gamma \geq 0$ is an optional margin
+($\gamma=0$ in all experiments). All experiments use the full closure
+$\mathcal{P}$; restricting the sum to the direct edges $\mathcal{E}$ is a
+cheaper variant with the same zero-violation optimum.
+
+\textbf{Mode 2: Inference-time bottom-up reconciliation.} At evaluation time,
+hard taxonomic consistency is guaranteed by propagating maxima bottom-up from
+leaves to roots across hierarchy levels:
+\begin{equation}
+p_i^{\text{rec}} = \max_{j:\, R_{ij}=1} p_j
+= \max\left(p_i,\; \max_{j \in \text{children}(i)} p_j^{\text{rec}}\right).
+\label{eq:reconcile}
+\end{equation}
+Processing nodes in reverse topological (bottom-up breadth-first) order ensures
+that $\forall (i,j) \text{ with } R_{ij}=1,\; p_i^{\text{rec}} \geq
+p_j^{\text{rec}}$, resulting in strictly zero post-inference hierarchy
+violations regardless of the training objective or encoder architecture.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/tikz1.pdf}
+\caption{Hierarchy graph used by the sparse R-matrix formulation. The example uses ArXiv and WOS label fragments to mirror the datasets evaluated in the paper.}
+\label{fig:sparse_graph}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/tikz2.pdf}
+\caption{Sparse R-matrix flow. The sparse formulation processes the hierarchy bottom-up along the actual parent-child edges. The $O(C^2)$ term refers only to the dense baseline; the sparse formulation uses $O(C+E)$ memory.}
+\label{fig:sparse_flow}
+\end{figure}
+
+\subsection{Sparse R-Matrix (\texttt{BlockDiagonalR}): Scaling to Large DAGs}
+\label{sec:sparse}
+
+A major scalability bottleneck of the dense R-matrix is its $O(C^2)$ storage
+footprint and $O(B \cdot C^2)$ broadcast tensor product $(B, 1, C) \times
+(1, C, C)$ during batch reconciliation and MCLoss computation. On
+\texttt{seq\_GO} ($C{=}4{,}134$), the reference implementation, which
+broadcasts in float64, peaks at 8.2~GiB of GPU memory for one reconciliation
+step at batch size $B{=}64$ (4.1~GiB in float32) and runs out of memory on a
+12~GB GPU when gradients are back-propagated through it
+(Table~\ref{tab:sparse_mem}).
+
+We overcome this bottleneck with \texttt{BlockDiagonalR}, a sparse graph-based
+formulation that operates directly on the $E$ directed child$\rightarrow$parent
+edges $\mathcal{E} = \{(s_e, t_e)\}_{e=1}^{E}$ of the hierarchy
+(Figures~\ref{fig:sparse_graph} and~\ref{fig:sparse_flow}). Instead of storing
+$R \in \{0,1\}^{C \times C}$, \texttt{BlockDiagonalR} stores only two flat
+integer index vectors $\mathbf{s}, \mathbf{t} \in \{1,\ldots,C\}^E$ requiring
+$O(C{+}E)$ space ($2E \times 4$ bytes). Given a batch of raw scores
+$\mathbf{P}^{(0)} = \mathbf{P} \in [0,1]^{B \times C}$ and hierarchy depth $D$,
+we iterate $d = 1, \ldots, D$:
+\begin{equation}
+\mathbf{P}^{(d)}_{b, i} = \max\Big(\mathbf{P}^{(d-1)}_{b, i},\;
+\max_{e:\, t_e = i} \mathbf{P}^{(d-1)}_{b, s_e}\Big),
+\label{eq:sparse_prop}
+\end{equation}
+implemented on GPU via vectorized parallel \texttt{scatter\_reduce} with
+\texttt{amax} reduction over the edge index vectors $\mathbf{s}$ and
+$\mathbf{t}$, terminating early at step $d \leq D$ as soon as
+$\mathbf{P}^{(d)} = \mathbf{P}^{(d-1)}$. By the transitivity of $\max$ over
+directed paths of length at most $D$, $\mathbf{P}^{(D)}$ is mathematically
+identical to the dense closure $\max_{j: R_{ij}=1} P_{b,j}$, with zero hierarchy violations, in $O(B \cdot E)$ time and memory per pass
+and at most $D$ passes. Similarly,
+because any ancestor--descendant violation along a path implies at least one
+violation on a direct edge $(s_e, t_e) \in \mathcal{E}$, the sparse hinge
+penalty evaluates Eq.~\eqref{eq:hierloss} directly over $\mathcal{P} =
+\mathcal{E}$ in $O(B \cdot E)$ time. For \texttt{cellcycle\_GO}
+($C{=}4{,}126$, $E{=}5{,}827$), \texttt{BlockDiagonalR} reduces structural
+storage from 65~MB to 46.6~KB ($>1{,}400\times$ reduction) and peak batch
+memory from $O(B \cdot C^2)$ to $O(B \cdot E)$.
+
+\subsection{Factorial Training Objectives: BCE, Hinge, and MCLoss}
+
+To answer Research Question Q1, we evaluate three distinct training objectives
+paired with either raw ($\mathbf{P}$) or reconciled ($\mathbf{P}^{\text{rec}}$)
+inference scores:
+\begin{enumerate}
+  \item \textbf{Unconstrained Binary Cross-Entropy (BCE):} Trains each class
+    with standard, unweighted binary cross-entropy:
+    \begin{multline}
+    \mathcal{L}_{\text{BCE}}(\mathbf{P}, \mathbf{Y}) = -\frac{1}{B \cdot C}
+    \sum_{b=1}^{B} \sum_{i=1}^{C} \bigl[ \\
+    y_{b,i} \log p_{b,i} + (1-y_{b,i}) \log(1-p_{b,i})
+    \bigr].
+    \label{eq:bce}
+    \end{multline}
+    Under BCE, the network receives no explicit cross-node penalty during
+    training; hierarchical consistency is enforced purely at inference time via
+    Eq.~\eqref{eq:reconcile}.
+  \item \textbf{BCE + Hierarchical Hinge Penalty (Hinge):} Combines
+    unconstrained BCE with the differentiable consistency loss of
+    Eq.~\eqref{eq:hierloss}:
+    \begin{equation}
+    \mathcal{L}_{\text{Hinge}}(\mathbf{P}, \mathbf{Y}) =
+    \mathcal{L}_{\text{BCE}}(\mathbf{P}, \mathbf{Y}) +
+    \lambda \mathcal{L}_{\text{hier}}(\mathbf{P}),
+    \label{eq:total}
+    \end{equation}
+    where $\lambda > 0$ penalizes parent--child reversals on the raw outputs
+    during training ($\lambda = 1$ in our protocol).
+  \item \textbf{Max-Constraint Loss (MCLoss)~\cite{chmcnn}:} Applies binary
+    cross-entropy to the \emph{reconciled} scores for negative targets ($y_{b,i}=0$)
+    and to the positive-masked descendant maximum
+    $\tilde{p}_{b,i} = \max_{j:\, R_{ij}=1} (y_{b,j} \cdot p_{b,j})$ for
+    positive targets ($y_{b,i}=1$):
+    \begin{multline}
+    \mathcal{L}_{\text{MC}}(\mathbf{P}, \mathbf{Y}) = -\frac{1}{B \cdot C}
+    \sum_{b=1}^{B} \sum_{i=1}^{C} \bigl[ \\
+    y_{b,i} \log \tilde{p}_{b,i} + (1-y_{b,i}) \log(1-p_{b,i}^{\text{rec}})
+    \bigr].
+    \label{eq:mcloss}
+    \end{multline}
+    Note a critical property of Eq.~\eqref{eq:mcloss}: when an ancestor $i$ and
+    its descendant $j$ are both positive ($y_{b,i}=y_{b,j}=1$) and $p_{b,j} >
+    p_{b,i}$, the max-operator routes the positive gradient exclusively to the
+    descendant $j$, leaving the raw ancestor unit $p_{b,i}$ without direct
+    positive supervision and relying on inference-time reconciliation to
+    restore $p_{b,i}^{\text{rec}}$.
+\end{enumerate}
+
+Crossing $\{ \text{BCE}, \text{Hinge}, \text{MCLoss} \} \times \{ \text{raw},
+\text{reconciled} \}$ across all 27 datasets (Section~\ref{sec:ablation})
+allows us to cleanly separate the training-time effect of hierarchical losses
+from the inference-time effect of bottom-up reconciliation.
+
+\subsection{Sibling-Repulsive GAE (\texttt{SR-GAE}), Hierarchical Multi-Label Contrastive Learning (\texttt{H-MLCL}), and Depth Calibration}
+\label{sec:method_sr_gae_depth}
+
+Beyond isolating the R-matrix constraint on standard classifiers, we test
+three additions to the reconciled classifier. All three are applied to the
+scores of an already trained trunk (the global model of
+Section~\ref{sec:rmatrix}), are selected on the validation split, and are
+followed by \texttt{BlockDiagonalR} reconciliation, so the output has zero
+hierarchy violations ($\text{GHV}=0$) by construction:
+\begin{enumerate}
+  \item \textbf{Sibling-Repulsive Graph Autoencoder (\texttt{SR-GAE}):} As
+    Section~\ref{sec:sr_gae} shows with a one-line Cauchy--Schwarz argument,
+    a graph autoencoder trained to reconstruct $\mathbf{A}+\mathbf{I}$ pulls
+    every child toward its parent and thereby pulls siblings onto nearly
+    identical rays (90th-percentile sibling cosine above $0.98$ on every
+    hierarchy we measured). \texttt{SR-GAE} pairs an ego-preserving
+    residual GCN encoder ($\mathbf{H}^{(l)} = \tilde{\mathbf{A}}\mathbf{H}^{(l-1)}
+    \mathbf{W}_{\text{neigh}}^{(l)} + \alpha_{\text{skip}}\mathbf{H}^{(l-1)}
+    \mathbf{W}_{\text{self}}^{(l)}$) with a squared angular repulsion penalty over
+    sibling pairs $\mathcal{S} = \{(u,v) : u < v,\; \text{Pa}(u)\cap\text{Pa}(v)
+    \neq \emptyset\}$, which spreads sibling prototypes toward mutual
+    orthogonality ($\cos \approx 0$). It yields $D{=}64$-dimensional class
+    prototypes $\hat{\mathbf{Z}} \in \mathbb{S}^{C \times D}$, which stay frozen.
+  \item \textbf{Hierarchical Multi-Label Contrastive Projector (\texttt{H-MLCL})
+    and $k$-NN Retrieval (\texttt{H-KNN}):} Following recent hierarchical
+    multi-label contrastive frameworks~\cite{himulcone2022,hill2024,mlclknn2024},
+    a separate two-layer projector $g$ maps the input features to the unit
+    hypersphere, $\hat{\mathbf{u}}_b = \text{normalize}(g(\mathbf{x}_b)) \in
+    \mathbb{S}^{D-1}$. It is trained on the training split (35 epochs, AdamW,
+    batch 256, $\tau = 0.2$), independently of the trunk, with the sum of two
+    losses:
+    (a) a \emph{prototype InfoNCE loss} against the frozen prototypes that
+    up-weights inactive sibling prototypes $\mathcal{S}(\mathcal{Y}_b^+)$ by
+    $\gamma_{\text{sib}} = 2.0$:
+    \begin{equation}
+    \begin{split}
+    \mathcal{L}_{\text{proto-cl}}(\hat{\mathbf{u}}_b, \mathbf{y}_b)
+    &= -\frac{1}{|\mathcal{Y}_b^+|} \sum_{i \in \mathcal{Y}_b^+} \log \\
+    &\qquad \frac{\exp(\langle \hat{\mathbf{u}}_b, \hat{\mathbf{z}}_i \rangle / \tau)}
+    {\sum_{c=1}^{C} \omega_{b,c}\,\exp(\langle \hat{\mathbf{u}}_b, \hat{\mathbf{z}}_c \rangle / \tau)},\\
+    \omega_{b,c} &= 1 + (\gamma_{\text{sib}}-1)\mathbb{I}\bigl[c \in \mathcal{S}(\mathcal{Y}_b^+)\bigr],
+    \end{split}
+    \label{eq:proto_cl}
+    \end{equation}
+    and (b) an \emph{instance contrastive loss} over a first-in-first-out
+    queue $\mathcal{Q} = \{(\hat{\mathbf{u}}_m, \mathbf{y}_m)\}_{m=1}^{M}$
+    ($M{=}128$) of embeddings and ancestor-closed label vectors
+    ($y_{m,i} = \max_{j: R_{ij}=1} y_{m,j}$), in which each pair is weighted
+    by the Jaccard similarity of its label sets:
+    \begin{equation}
+    \begin{split}
+    w_{b,m} &= \frac{\langle \mathbf{y}_b, \mathbf{y}_m \rangle}
+    {\|\mathbf{y}_b\|_1 + \|\mathbf{y}_m\|_1 - \langle \mathbf{y}_b, \mathbf{y}_m \rangle},\\
+    \mathcal{L}_{\text{inst-cl}}(\hat{\mathbf{u}}_b, \mathbf{y}_b)
+    &= -\sum_{m:\, w_{b,m} > 0} \tilde{w}_{b,m} \log \\
+    &\qquad \frac{\exp(\langle \hat{\mathbf{u}}_b, \hat{\mathbf{u}}_m \rangle / \tau)}
+    {\sum_{r \in \mathcal{Q}} \exp(\langle \hat{\mathbf{u}}_b, \hat{\mathbf{u}}_r \rangle / \tau)},
+    \end{split}
+    \label{eq:inst_cl}
+    \end{equation}
+    where $\tilde{w}_{b,m} = w_{b,m} / \sum_{m':\,w_{b,m'}>0} w_{b,m'}$.
+    At inference the projector provides two score vectors. The prototype
+    score is $\mathbf{p}^{\text{proto}}(x) = \sigma(4\,\hat{\mathbf{u}}(x)
+    \hat{\mathbf{Z}}^\top)$. The retrieval score, following~\cite{mlclknn2024},
+    takes the top-$k$ cosine neighbors $\mathcal{N}_k(x)$ among the training
+    embeddings with softmax weights $\alpha_n \propto \exp(\langle
+    \hat{\mathbf{u}}(x), \hat{\mathbf{u}}_n^{\text{tr}} \rangle /
+    \tau_{\text{knn}})$ and averages their labels,
+    $\mathbf{p}^{\text{knn}}(x) = \sum_{n \in \mathcal{N}_k(x)} \alpha_n
+    \mathbf{y}_n^{\text{tr}}$. The two are blended with the trunk scores,
+    \begin{equation}
+    \mathbf{p}^{\text{blend}}(x) = (1-\gamma-\beta)\,\mathbf{p}^{\text{net}}(x)
+    + \gamma\,\mathbf{p}^{\text{proto}}(x) + \beta\,\mathbf{p}^{\text{knn}}(x),
+    \label{eq:blend}
+    \end{equation}
+    with $\gamma \in \{0, 0.02, 0.05\}$, $\beta \in \{0, 0.02, 0.04, 0.06,
+    0.10, 0.15\}$ and $(k, \tau_{\text{knn}}) \in \{(15, 0.08), (25, 0.10),
+    (40, 0.15)\}$ chosen by reconciled validation AUPRC; $\gamma = \beta = 0$
+    (the unmodified trunk) is kept unless a blend improves on it by more
+    than $10^{-4}$. Because every ancestor-closed training target satisfies
+    $y_{n,p}^{\text{tr}} \ge y_{n,c}^{\text{tr}}$ for all
+    $(c\to p)\in\mathcal{E}$ and $\alpha_n \ge 0$,
+    $\mathbf{p}^{\text{knn}}(x)$ is hierarchy-consistent by convexity; the
+    blend as a whole is not, and it is reconciled afterwards.
+  \item \textbf{Depth-Level Logit Offsets (\texttt{DepthCal}):} $L$ scalar
+    logit offsets $\boldsymbol{\delta} = (\delta_1, \ldots, \delta_L)$, one
+    per hierarchy level, are fitted on the validation split and applied
+    before bottom-up max reconciliation (Section~\ref{sec:perlevel}). This
+    amounts to a per-level decision threshold; whether it is used at all is
+    itself decided by validation Micro-F1.
+\end{enumerate}
+To attribute any gain to the right component, the evaluation is paired: for
+each dataset and seed, the baseline and the blend share one trunk, trained
+with the protocol of Section~\ref{sec:results}, and we add a control in which
+the \texttt{SR-GAE} prototypes are replaced by random Gaussian vectors that
+carry no information about the hierarchy. To bound the cost on the large text
+corpora, the projector is trained on at most 16{,}000 training rows, the
+retrieval index holds at most 10{,}000 training rows, and the blend weights
+are selected on at most 2{,}000 validation rows.
+
+\subsection{Reproducibility Protocol and Terminology}
+
+Each protocol script writes one JSON file per dataset with, for every seed
+and objective, the selected epoch, the validation-selected threshold, and the
+raw and reconciled test metrics, together with the hyperparameters used. The
+NumPy and PyTorch random number generators are seeded explicitly (seeds 0, 42,
+and 123 across all main benchmark suites); GPU kernels are not forced to be
+deterministic, so reruns agree to within the reported seed variance rather
+than bit for bit. Throughout the paper, we use
+\textbf{path} for a directed child$\rightarrow$parent chain in $A$,
+\textbf{dense R-matrix} for the explicit $C \times C$ closure matrix,
+\textbf{R-matrix constraint} for the true-path consistency property,
+\textbf{sparse R-matrix formulation} (\texttt{BlockDiagonalR}) for our
+$O(C{+}E)$ graph-based layer, and \textbf{BFS levels} for breadth-first depth
+from the root.
+
+% ═══════════════════════════════════════════════════════════════════════
+\section{Experiments}
+% ═══════════════════════════════════════════════════════════════════════
+
+\subsection{Datasets}
+
+We evaluate on four benchmark families (Table~\ref{tab:datasets}): 27
+primary datasets plus RCV1-V2 as a separate structural diagnostic.
+
+\begin{table}[htbp]
+\centering
+\caption{Dataset statistics. ArXiv and AAPD use a 64/16/20 split; the
+other text datasets follow their released partitions; FunCat and GO
+use the benchmark ARFF partitions. The \textbf{Train} column reports
+train$+$validation. On the ARFF datasets this is the partition of the final
+refit: validation files are merged back, and the four cross-domain datasets
+hold out 20\% of training for validation and merge it back. The text models
+are not refit and are trained on the training part only (ArXiv 32{,}000, WOS
+30{,}070, AAPD 35{,}737, EUR-Lex 45{,}000 documents), with the validation
+part used for model selection. No test document is ever optimized on. RCV1-V2$^\dagger$ is a separate structural diagnostic
+and is not counted among the 27 primary datasets.}
+\label{tab:datasets}
+\footnotesize
+\renewcommand{\arraystretch}{0.85}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Dataset} & \textbf{Train} & \textbf{Test} & \textbf{Features} &
+\textbf{Nodes} & \textbf{Eval} \\
+\midrule
+\multicolumn{6}{c}{\textit{Text (Transformer-based)}} \\
+ArXiv  & 40,000 & 10,000 & 768 (SPECTER2) & 159 & 158 \\
+WOS    & 37,588 & 9,397  & 768 (SPECTER2) & 142 & 141 \\
+AAPD   & 44,672 & 11,168 & 768 (SPECTER2) & 62  & 61 \\
+RCV1-V2$^\dagger$ (diagnostic) & 23,149 & 781,265 & 768 (SPECTER2) & 104 & 103 \\
+EUR-Lex 57K$^\ddagger$ & 51,000 & 6,000 & 768 (SPECTER2) & 4,520 & 4,519 \\
+\midrule
+\multicolumn{6}{c}{\textit{Tabular (FunCat hierarchy, 10 datasets)}} \\
+cellcycle\_FUN & 2,476 & 1,281 & 77  & 500 & 499 \\
+church\_FUN    & 2,474 & 1,281 & 31  & 500 & 499 \\
+derisi\_FUN    & 2,450 & 1,275 & 63  & 500 & 499 \\
+eisen\_FUN     & 1,587 & 837   & 79  & 462 & 461 \\
+expr\_FUN      & 2,488 & 1,291 & 561 & 500 & 499 \\
+gasch1\_FUN    & 2,480 & 1,284 & 173 & 500 & 499 \\
+gasch2\_FUN    & 2,488 & 1,291 & 52  & 500 & 499 \\
+pheno\_FUN     & 1,009 & 582   & 276 & 456 & 455 \\
+seq\_FUN       & 2,580 & 1,339 & 529 & 500 & 499 \\
+spo\_FUN       & 2,437 & 1,266 & 86  & 500 & 499 \\
+\midrule
+\multicolumn{6}{c}{\textit{Gene Ontology (DAG, 9 datasets)}} \\
+cellcycle\_GO & 2,473 & 1,278 & 77  & 4,126 & 4,122 \\
+derisi\_GO    & 2,447 & 1,272 & 63  & 4,120 & 4,116 \\
+eisen\_GO     & 1,583 & 835   & 79  & 3,574 & 3,570 \\
+expr\_GO      & 2,485 & 1,288 & 561 & 4,132 & 4,128 \\
+gasch1\_GO    & 2,477 & 1,281 & 173 & 4,126 & 4,122 \\
+gasch2\_GO    & 2,485 & 1,288 & 52  & 4,132 & 4,128 \\
+pheno\_GO     & 1,005 & 581   & 276 & 3,128 & 3,124 \\
+seq\_GO       & 2,568 & 1,332 & 529 & 4,134 & 4,130 \\
+spo\_GO       & 2,434 & 1,263 & 86  & 4,120 & 4,116 \\
+\midrule
+\multicolumn{6}{c}{\textit{Cross-domain (Others, 4 datasets)}} \\
+enron\_others      & 988    & 660   & 1001 & 57   & 56 \\
+diatoms\_others    & 2,065  & 1,054 & 371  & 399  & 398 \\
+imclef07a\_others  & 10,000 & 1,006 & 80   & 97   & 96 \\
+imclef07d\_others  & 10,000 & 1,006 & 80   & 47   & 46 \\
+\bottomrule
+\end{tabular}}
+\vspace{4pt}
+\par\noindent\textsuperscript{$\dagger$}RCV1-V2: evaluated via the public LYRL2004
+stemmed bag-of-words release (23{,}149 train+validation / 781{,}265 test documents;
+103 topics, 104 nodes with root) as a structural diagnostic (Section~\ref{sec:results}).
+\par\noindent\textsuperscript{$\ddagger$}EUR-Lex 57K: standard
+45{,}000/6{,}000/6{,}000 split (the Train column reports train +
+validation); 4{,}271 dataset concepts, 4{,}520 hierarchy nodes and
+4{,}519 evaluated nodes after excluding the synthetic root; depth 8.
+\end{table}
+
+\subsection{Methods Compared}
+
+\begin{itemize}
+  \item \textbf{Global} (Ours): MLP + R-matrix constraint.
+    SPECTER2-base~\cite{specter2} embeddings for text (frozen or
+    fine-tuned). Hidden dim per dataset from the registry.
+  \item \textbf{Global + H-MLCL+H-KNN} (Ours): the global trunk with the
+    validation-selected blend of Eq.~\eqref{eq:blend} (\texttt{SR-GAE}
+    prototypes and contrastive $k$-NN retrieval) and, where validation
+    Micro-F1 favors it, depth-level logit offsets (\texttt{DepthCal}), all
+    applied before \texttt{BlockDiagonalR} reconciliation
+    (Section~\ref{sec:method_sr_gae_depth}).
+  \item \textbf{Tabular GBDT}: HistGradientBoosting One-vs-Rest
+    (scikit-learn), one classifier per node with $\geq 5$ positives.
+  \item \textbf{HiAGM}~\cite{zhou2020hiagm}: Text encoder + label GCN.
+  \item \textbf{HTCInfoMax}~\cite{htcinfomax}: HiAGM + mutual
+    information maximization.
+  \item \textbf{HMCN-F}~\cite{weihs2018hmc}: Feed-forward hierarchical
+    network with level-wise propagation (FunCat).
+  \item \textbf{C-HMCNN}~\cite{chmcnn}: Constraint layer that enforces
+    coherence with the R-matrix.
+  \item \textbf{Surj}~\cite{www2022ontology}: graph-autoencoder label
+    embeddings scored by cosine similarity (WWW'22).  Its code was never
+    released; we list its reported numbers and our reimplementation
+    (Section~\ref{sec:surj}), but do not rank against them.
+\end{itemize}
+
+\subsection{Training Details}
+
+Text, FunCat and GO results are means over three seeds (0, 42, 123).
+Optimizer: AdamW ($\beta_1=0.9, \beta_2=0.999$)
+with weight decay $10^{-5}$. Text: SPECTER2-base (768-dim CLS-pooled,
+256-token limit for the frozen features); the frozen-encoder MLP uses hidden
+size 512, dropout 0.3, batch 64, patience 10, and at most 100 epochs, without
+refit.
+E2E fine-tuning: 512-token limit, transformer LR $2\times10^{-5}$, classifier LR
+$10^{-4}$, dropout 0.3, batch 8, up to 10 epochs with the epoch chosen by
+reconciled validation Micro-F1 (WOS). GO: the FunCat protocol below. GBDT: CPU-only (scikit-learn
+HistGradientBoosting, max\_iter=100, no early stopping, one classifier
+per node with $\geq 5$ positives). NVIDIA RTX 3060 (12~GB).
+
+\textbf{FunCat protocol.} Features are mean-imputed and z-scored with
+training-split statistics.  The global model is a 3-layer MLP (hidden
+size per dataset from the registry, ReLU, dropout 0.7) trained with
+MCLoss through the sparse R formulation, LR $10^{-4}$, batch 4.  The
+number of epochs is chosen by early stopping on validation AUPRC
+(patience 20, at most 200 epochs), and the model is then refit on
+training + validation for that many epochs, the convention of HMCN and
+C-HMCNN.  The decision threshold is chosen on the validation scores of the
+early-stopped model, applied to the refit model, and the test
+split is used once.  The Gene Ontology runs of Table~\ref{tab:go_sota}
+follow the same protocol. Unlike C-HMCNN, which tunes the hidden size and
+learning rate per dataset and averages 10 runs, we keep the learning rate
+fixed and average three seeds.
+
+\textbf{Epoch selection.} For every objective, the stopping epoch maximizes
+the validation AUPRC of the \emph{reconciled} scores, and the raw scores are
+evaluated at that same epoch; the raw arms are therefore not given an epoch of
+their own, which can only favor the reconciled arm in the raw-versus-reconciled
+comparison. On EUR-Lex and RCV1-V2, where scoring the full validation split at
+every epoch is costly, early stopping uses the first 1{,}500 validation
+documents every fourth epoch (the threshold is still selected on the full
+validation split), and all EUR-Lex runs stop at epochs 96--100 of the
+100-epoch budget, so those models may be slightly under-trained.
+
+\textbf{Metrics.} \textbf{Micro-F1} (primary for text) and
+\textbf{Micro-AUPRC} (primary for FunCat, following literature
+convention~\cite{www2022ontology}). For every benchmark, the decision
+threshold is selected on validation ($[0.05,0.95]$ in steps of 0.05)
+and the test split is used once.
+
+% ═══════════════════════════════════════════════════════════════════════
+\section{Results}
+\label{sec:results}
+% ═══════════════════════════════════════════════════════════════════════
+
+\subsection{Text Benchmarks}
+
+\begin{table*}[t]
+\centering
+\caption{Micro-F1 on text HMC benchmarks (mean $\pm$ std over seeds 0/42/123). \textbf{Bold} = best.
+\textsuperscript{\S}ArXiv has no canonical HMC release (published work uses
+different label sets, depths, and splits), so the ArXiv column reports our
+own split only and no published baseline.
+All our numbers use the validation-only protocol (threshold chosen on
+validation). WOS values for HiAGM, HTCInfoMax, and HiMatch are the BERT
+re-executions reported by HPT~\cite{hpt}; HGCLR, HPT, HTC-CLIP, HILL, and
+MLCL-KNN are as reported in their papers.}
+\label{tab:text}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{ArXiv}\textsuperscript{\S} & \textbf{WOS} \\
+\midrule
+HiAGM (Zhou+ ACL'20)~\cite{zhou2020hiagm}        & --     & 0.8604 \\
+HTCInfoMax (Deng+ NAACL'21)~\cite{htcinfomax}   & --     & 0.8630 \\
+HiMatch (Chen+ ACL'21)~\cite{himatch}            & --     & 0.8670 \\
+HGCLR (Wang+ ACL'22)~\cite{hgclr}                & --     & 0.8711 \\
+HPT (Wang+ EMNLP'22, published)~\cite{hpt}       & --     & 0.8716 \\
+HPT (our reimplementation, 3 seeds, raw@0)       & --     & 0.8691 $\pm$ 0.0023 \\
+HPT (our reimplementation, + rec., val.\ threshold) & --  & 0.8712 $\pm$ 0.0029 \\
+HILL (Zhu+ NAACL'24)~\cite{hill2024}             & --     & 0.8728 \\
+MLCL-KNN (Zhang+ NC'24)~\cite{mlclknn2024}       & --     & 0.8737 \\
+HTC-CLIP (Agrawal+ ECAI'23)~\cite{htcclip2023}   & --     & \textbf{0.8786} \\
+\midrule
+Ours global (frozen SPECTER2 + R)  & 0.7234 $\pm$ 0.0005 & 0.7462 $\pm$ 0.0002 \\
+Ours global + H-MLCL+H-KNN (frozen)  & \textbf{0.7262} $\pm$ 0.0011 & 0.7485 $\pm$ 0.0014 \\
+Ours globalE2E (fine-tuned + R)    & --            & 0.8704 $\pm$ 0.0040 \\
+\midrule
+$\Delta$ vs.\ HPT published        & --            & $-$0.0012 \\
+$\Delta$ vs.\ HPT reimplemented (raw@0)      & --  & $+$0.0013 \\
+$\Delta$ vs.\ HPT reimplemented (+ rec., val.\ threshold) & -- & $-$0.0008 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_sota_comparison.pdf}
+\caption{Our fine-tuned model (dark blue) against published results on WOS
+(Table~\ref{tab:text}).}
+\label{fig:sota}
+\end{figure}
+
+\textbf{ArXiv.} Frozen SPECTER2 + MLP + R-matrix achieves 0.7234
+($\pm$0.0005 across seeds 0/42/123; AUPRC $0.8026 \pm 0.0005$) on our ArXiv
+split (Table~\ref{tab:datasets}), and the \texttt{H-MLCL+H-KNN} blend on the
+same trunks gives $0.7262 \pm 0.0011$ Micro-F1 (AUPRC
+$0.8054 \pm 0.0003$).  ArXiv has no canonical HMC release, so we
+report it on our own split and compare only against our own ablations;
+reconciliation adds $+0.0010$ Micro-F1 here (Table~\ref{tab:ablation}). The
+seed variance is small because the encoder is frozen and only the MLP head
+is retrained.
+
+\textbf{WOS.} Frozen SPECTER2 achieves 0.7462 ($\pm$0.0002 across 3
+seeds; AUPRC $0.8138 \pm 0.0006$), and the \texttt{H-MLCL+H-KNN} blend on
+the same trunks gives $0.7485 \pm 0.0014$ Micro-F1 ($+0.0023$; AUPRC
+$0.8168 \pm 0.0003$, $+0.0030$);
+end-to-end fine-tuning raises it to 0.8704 $\pm$ 0.0040 (0.8702 before
+reconciliation), above HiAGM (0.8604), HTCInfoMax (0.8630), and
+HiMatch (0.8670), and 0.0012 below the single-run figure reported by
+HPT (0.8716) and 0.0007 below HGCLR (0.8711). To obtain a
+multi-seed comparison on the identical split and hardware, we
+reimplemented HPT, since its released code depends on library versions
+that are incompatible with our environment. The reimplementation follows
+the published configuration and selection rule, with four deviations:
+label tokens are initialized without \texttt{[CLS]}/\texttt{[SEP]}, the
+masked-language-model loss covers the original vocabulary only, a batch
+of 8 is accumulated over 2 steps, and Micro/Macro-F1 use the standard
+definitions instead of HPT's evaluation loop. Across the same three
+seeds (0, 42, 123) it obtains $0.8691 \pm 0.0023$ Micro-F1 at HPT's
+native logit-0 threshold (per-seed scores: $0.8672$, $0.8685$, and
+$0.8716$---matching the published number on seed 123), and
+$0.8712 \pm 0.0029$ with reconciliation and the validation threshold.
+Our \texttt{globalE2E} model ($0.8704 \pm 0.0040$,
+per-seed $0.8671$, $0.8693$, $0.8749$) is thus within seed noise of the
+reimplemented HPT ($+0.0013$ F1 against its raw score, $-0.0008$ against
+its reconciled one) and is statistically indistinguishable from both
+HPT and HGCLR while guaranteeing zero hierarchy violations. Recent
+contrastive HTC models---HILL~\cite{hill2024} ($0.8728$),
+MLCL-KNN~\cite{mlclknn2024} ($0.8737$), and HTC-CLIP~\cite{htcclip2023}
+($0.8786$)---reach $+0.24$ to $+0.82$~pp higher Micro-F1 on WOS by combining
+semantic label-name encoders with structural coding trees, $k$-NN test-time
+retrieval, or path-guided positive sample generation. However, those
+mechanisms require natural-language class descriptions and still permit
+hierarchy violations ($\text{GHV}>0$), whereas \texttt{BlockDiagonalR} adds zero
+learnable parameters, applies to featureless ontologies across any modality, and
+guarantees $\text{GHV}=0$. This run
+follows the standard WOS protocol: training on the 30,070 training
+documents only, selecting the checkpoint epoch and decision threshold on
+the 7,518 validation documents, and evaluating on the 9,397 test
+documents once ($\sim$4.4\,h per seed on an RTX 3060). The fine-tuning adapts
+SPECTER2 to scientific abstracts, while the R-matrix enforces the
+7-area $\rightarrow$ 134-subcategory hierarchy.
+
+\subsection{Cross-Domain Text Generalization}
+
+We extend our evaluation to three additional text benchmarks spanning diverse
+domains: \textbf{AAPD}~\cite{aapd} (arXiv papers, 54 leaf labels over seven
+areas, 2-level tree), \textbf{EUR-Lex 57K}~\cite{eurlex57k} (EU legislation,
+standard 45{,}000/6{,}000/6{,}000 split; 4,271 dataset concepts and 4,520
+hierarchy nodes, 4,519 evaluated after excluding the synthetic root; the release
+provides the EUROVOC hierarchy---5,237 edges and depth 8; text follows the
+original release---title, header, recitals, and main body---truncated to the
+encoder's 256-token limit), and \textbf{RCV1-V2} (Reuters news, 103 topics,
+4-level tree, evaluated via the public LYRL2004 release).
+
+\begin{table*}[t]
+\centering
+\caption{Micro-F1 on additional text HMC benchmarks (frozen SPECTER2 +
+R; mean $\pm$ std over seeds 0/42/123). The official AAPD split is
+53{,}840/1{,}000/1{,}000; our runs re-split all 55{,}840 documents
+(44{,}672 train / 11{,}168 test, with 8{,}935 train documents held out for
+validation), so no published baseline is like-for-like and none is listed. EUR-Lex uses the standard 45{,}000/6{,}000/6{,}000 split.}
+\label{tab:new_text}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{AAPD} & \textbf{EUR-Lex 57K} \\
+\midrule
+Ours global + H-MLCL+H-KNN            & \textbf{0.8232} $\pm$ 0.0007 & \textbf{0.7890} $\pm$ 0.0004 \\
+Ours global (frozen SPECTER2 + R)     & \textbf{0.8232} $\pm$ 0.0003 & 0.7888 $\pm$ 0.0005 \\
+Ours global (w/o R)                   & 0.8229 $\pm$ 0.0003 & 0.7812 $\pm$ 0.0006 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\textbf{AAPD.} With frozen SPECTER2 + MLP + R-matrix (44,672 train,
+100 epochs with patience 10, mean of 3 seeds), we achieve
+\textbf{0.8232} $\pm$ 0.0003 Micro-F1 ($0.9071 \pm 0.0003$ AUPRC); the
+\texttt{H-MLCL+H-KNN} blend leaves it unchanged ($0.8232 \pm 0.0007$
+Micro-F1, $0.9077 \pm 0.0003$ AUPRC;
+Table~\ref{tab:new_text}) on our re-split of the dataset.  Published AAPD results use the
+official 1,000-document SGM test set, so we make no comparison with
+them. The R-matrix gain is small ($\Delta =
+0.0003$) for a
+structural reason: the constraint rewrites a node's score as the
+maximum over its descendants, so only \emph{internal} nodes can
+change---on AAPD that is the seven area nodes, while the remaining 54
+annotated labels keep exactly their unconstrained scores. The constraint
+still guarantees hierarchical consistency (no predicted sub-field can
+have an unpredicted parent); it simply has little room to move
+Micro-F1 on a hierarchy this shallow.
+
+\textbf{EUR-Lex 57K.} With the standard 45,000/6,000/6,000 split
+(4,271 dataset concepts; 4,520 hierarchy nodes, 4,519 evaluated after
+excluding the synthetic root) and frozen SPECTER2 embeddings (100 epochs,
+patience 10), our global model achieves $0.7888 \pm 0.0005$ Micro-F1
+(0.7812 without reconciliation; AUPRC $0.8566 \pm 0.0008$), and the
+\texttt{H-MLCL+H-KNN} blend gives $0.7890 \pm 0.0004$ Micro-F1 (AUPRC
+$0.8574 \pm 0.0007$).  The R-matrix gain is +0.0076: the
+EUROVOC hierarchy is deep (8 levels, 5,237 edges) and 29\% of the
+evaluated labels are internal, but reconciliation changes only 10.7\%
+of their scores (mean raise +0.010), so the F1 gain is small.  This is
+consistent with the pattern that the gain tracks how many internal
+scores reconciliation actually moves, not the depth alone.  The
+256-token truncation leaves the main body outside the window; moving it
+ahead of the header and recitals (so that it is encoded) lowers Micro-F1
+to 0.7830, so we keep the release's order.
+
+\textbf{RCV1-V2 (LYRL2004 open-route diagnostic).} Because raw Reuters prose
+requires a restricted NIST distribution agreement, we evaluated the publicly
+available LYRL2004 benchmark release ($23{,}149$ train+validation / $781{,}265$
+test documents across all 103 topics; 104 nodes with root, depth 4), which
+provides stemmed, stopword-removed tokens ordered by document frequency rather
+than running text. Feeding these stemmed token sequences into frozen SPECTER2
+and training the global MLP confirms our $3 \times 2$ decomposition on a
+781K-document test set: bottom-up \texttt{BlockDiagonalR} reconciliation
+improves Micro-AUPRC across all three objectives (BCE $0.7634 \to 0.7673$,
+Hinge $0.7656 \to \mathbf{0.7682}$, MCLoss $0.7133 \to 0.7629$) and lifts
+MCLoss Micro-F1 from $0.6537 \to \mathbf{0.6924}$, while the reconciled scores
+satisfy the true-path rule by construction ($\text{GHV}=0$). Because
+pretrained subword transformers suffer a
+distributional mismatch on stemmed frequency-sorted bag-of-words inputs, we
+report RCV1-V2 here as a large-scale structural verification rather than a
+like-for-like comparison against raw-prose BERT baselines.
+
+\subsection{FunCat Benchmarks: On Par with C-HMCNN}
+
+\begin{table*}[t]
+\centering
+\caption{AUPRC on FunCat datasets. Standard metric per literature
+convention~\cite{chmcnn}.  Ours: FunCat protocol
+(Section~\ref{sec:recipe}), mean $\pm$ std over 3 seeds for Hinge
+(BCE + hinge penalty), Global (MLP + MCLoss through the sparse R,
+reconciled outputs), Global + GAE (Section~\ref{sec:autoenc}), and
+\textbf{Ours + H-MLCL+H-KNN}, the validation-selected blend of the global
+model with contrastive $k$-NN retrieval, evaluated on trunks retrained for the
+paired comparison
+(Sections~\ref{sec:method_sr_gae_depth} and~\ref{sec:sr_gae}).  \underline{Underlined}: beats
+HMCN-F.  \textbf{Bold}: best among the verifiable methods.  Hinge is
+reported for completeness and is not part of the Nemenyi ranking.}
+\label{tab:funcat}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Dataset} & \textbf{C-HMCNN} & \textbf{HMCN-F} &
+\textbf{Ours} & \textbf{Ours} & \textbf{Ours} & \textbf{Ours} & \textbf{Ours +} & \textit{Surj}$^\dagger$ \\
+& \textbf{(NeurIPS'20)} & \textbf{(ICML'18)} &
+\textbf{GBDT} & \textbf{Hinge} & \textbf{Global} & \textbf{Global + GAE} & \textbf{H-MLCL+H-KNN} & \textit{(reported)} \\
+\midrule
+cellcycle & \textbf{0.255} & 0.252 & 0.219 & 0.249 $\pm$ 0.001 & 0.250 $\pm$ 0.001 & \underline{0.254} $\pm$ 0.002 & \underline{0.254} $\pm$ 0.000 & \textit{0.269} \\
+church    & -- & -- & 0.128 & 0.181 $\pm$ 0.001 & 0.181 $\pm$ 0.001 & \textbf{0.182} $\pm$ 0.001 & 0.181 $\pm$ 0.001 & -- \\
+derisi    & 0.195 & 0.193 & 0.154 & 0.192 $\pm$ 0.001 & 0.192 $\pm$ 0.001 & \textbf{0.197} $\pm$ 0.001 & \underline{0.194} $\pm$ 0.000 & \textit{0.231} \\
+eisen     & \textbf{0.306} & 0.298 & 0.253 & \underline{0.302} $\pm$ 0.001 & \underline{0.303} $\pm$ 0.003 & \underline{0.305} $\pm$ 0.003 & \textbf{0.306} $\pm$ 0.003 & \textit{0.392} \\
+expr      & 0.302 & 0.301 & 0.264 & 0.299 $\pm$ 0.001 & 0.301 $\pm$ 0.003 & 0.301 $\pm$ 0.001 & \textbf{0.304} $\pm$ 0.003 & \textit{0.382} \\
+gasch1    & \textbf{0.286} & 0.284 & 0.247 & 0.280 $\pm$ 0.001 & 0.282 $\pm$ 0.002 & \underline{0.285} $\pm$ 0.001 & \textbf{0.286} $\pm$ 0.002 & \textit{0.369} \\
+gasch2    & \textbf{0.258} & 0.254 & 0.208 & 0.252 $\pm$ 0.003 & 0.254 $\pm$ 0.002 & 0.254 $\pm$ 0.003 & \underline{0.257} $\pm$ 0.002 & \textit{0.273} \\
+pheno     & -- & -- & 0.124 & \textbf{0.174} $\pm$ 0.001 & 0.171 $\pm$ 0.002 & 0.172 $\pm$ 0.001 & 0.172 $\pm$ 0.002 & -- \\
+seq       & 0.292 & 0.291 & 0.276 & 0.287 $\pm$ 0.001 & 0.290 $\pm$ 0.002 & 0.288 $\pm$ 0.003 & \textbf{0.294} $\pm$ 0.002 & \textit{0.341} \\
+spo       & 0.215 & 0.211 & 0.183 & \underline{0.214} $\pm$ 0.002 & \underline{0.214} $\pm$ 0.001 & \textbf{0.217} $\pm$ 0.001 & \underline{0.215} $\pm$ 0.001 & \textit{0.241} \\
+\midrule
+\textit{Avg (8 common)} & \textbf{0.264} & 0.261 & 0.226 & 0.259 & 0.261 & \underline{0.262} & \textbf{0.264} & \textit{0.312} \\
+\bottomrule
+\multicolumn{9}{p{0.97\textwidth}}{\small $^\dagger$Reported by Yang \& Howe (WWW'22);
+the code was never released, so these numbers cannot be verified.  Our
+reimplementation following the paper (Section~\ref{sec:surj}) does not
+reach them; they are excluded from the bold marks and the statistical tests.
+Church and pheno have no published baselines. With \texttt{DepthCal} selected on validation, the 10-dataset mean FunCat Micro-F1 of the blend is $0.300$, against $0.296$ for the global model (Table~\ref{tab:pr}).} \\
+\end{tabular}
+}
+\end{table*}
+
+\textbf{Analysis.} Table~\ref{tab:funcat} reports AUPRC on the FunCat
+datasets.  Our global model is within 0.001--0.005 AUPRC of C-HMCNN on
+every dataset with a published baseline (avg 0.261 vs.\ 0.264) and matches
+HMCN-F on average
+(0.261), beating it on eisen and spo.  The hinge objective averages
+0.259, between GBDT (0.226) and MCLoss (0.261), level with plain BCE
+(0.259).
+This is the same constraint and
+loss as C-HMCNN, computed through the sparse R formulation; the
+residual gap is within what the training recipe moves
+(Section~\ref{sec:recipe}).  The GBDT baseline, under the same
+validation-only protocol, is weaker (avg 0.226).
+Church\_FUN and pheno\_FUN are contributed as new datasets with no
+published baselines.  Adding the graph-autoencoder branch of
+Section~\ref{sec:autoenc} moves our average by $+0.002$ (to 0.262): it is
+above C-HMCNN on derisi (0.197 vs.\ 0.195) and spo (0.217 vs.\ 0.215), by
+about two seed standard deviations, and below our MCLoss model on three of
+the eight datasets. The
+\textbf{H-MLCL+H-KNN} blend, evaluated in the paired rerun of
+Section~\ref{sec:sr_gae}, is above its own baseline on all 10 FunCat
+datasets ($0.2438 \to 0.2464$ 10-dataset mean) and brings the 8-dataset
+average to 0.264, level with C-HMCNN; it is above C-HMCNN on \texttt{expr}
+($0.304$ vs.\ $0.302$) and \texttt{seq} ($0.294$ vs.\ $0.292$), level on
+\texttt{eisen} and \texttt{gasch1}, and below on the other four, by at most
+$0.001$. The differences are of the order of the seed standard deviation,
+and Section~\ref{sec:sr_gae} shows that the gain does not depend on the
+ontology prototypes.
+
+Surj~\cite{www2022ontology} reports 0.312 on average (+5.5--29\% per
+dataset over C-HMCNN, up to 31\% over the stronger baseline) by learning label embeddings with a graph
+autoencoder.  Its code was never made public, and our reimplementation,
+built on C-HMCNN's own data pipeline (which reproduces C-HMCNN's
+published numbers) with every unspecified hyperparameter chosen on
+validation, stays below C-HMCNN (Section~\ref{sec:surj}).  We therefore
+list Surj's figures as reported but leave them out of the comparison.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig6_cd_diagram.pdf}
+\caption{Critical Difference diagram (Friedman + Nemenyi, $\alpha=0.05$)
+on 8 FunCat datasets.  Methods within CD$=$2.16 of each other are not
+significantly different.  MLP+R is our MLP trained with BCE;
+MCLoss (ours) is the model of Table~\ref{tab:funcat}.}
+\label{fig:cd}
+\end{figure*}
+
+\textbf{Statistical significance.}  A Friedman test over the five
+verifiable methods (C-HMCNN, HMCN-F, our GBDT, our MLP with BCE, and our
+MLP with MCLoss) confirms that they are not all equivalent
+($\chi^2=28.30$, $p=1.1\times10^{-5}$).  Nemenyi post-hoc analysis
+(Figure~\ref{fig:cd}, CD$=2.16$) separates C-HMCNN from our GBDT and
+BCE-trained MLP, and HMCN-F and our MCLoss model from the GBDT
+($p<0.05$).  Our MCLoss model ties HMCN-F in average rank (2.62) and is
+not separable from C-HMCNN (rank 1.00; difference 1.62).
+
+\subsection{Ablation: Training Recipe on FunCat}
+\label{sec:recipe}
+
+\begin{table}[htbp]
+\centering
+\caption{Test AUPRC of the global model (MCLoss, sparse R, reconciled
+outputs) under three training recipes, mean $\pm$ std over 3 seeds.
+Epochs, threshold and refit follow the FunCat protocol; nothing is
+chosen on the test split.}
+\label{tab:recipe}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Dataset} & \textbf{d0.3, b32} & \textbf{d0.7, b32} &
+\textbf{d0.7, b4} & \textbf{C-HMCNN} \\
+\midrule
+cellcycle & 0.249 $\pm$ 0.001 & \textbf{0.256} $\pm$ 0.000 & 0.250 $\pm$ 0.001 & 0.255 \\
+derisi    & 0.190 $\pm$ 0.001 & 0.194 $\pm$ 0.000 & 0.192 $\pm$ 0.001 & \textbf{0.195} \\
+seq       & 0.281 $\pm$ 0.001 & 0.290 $\pm$ 0.001 & 0.290 $\pm$ 0.002 & \textbf{0.292} \\
+spo       & 0.213 $\pm$ 0.001 & 0.209 $\pm$ 0.001$^\dagger$ & 0.214 $\pm$ 0.001 & \textbf{0.215} \\
+\midrule
+\textit{Avg} & 0.233 & 0.237 & 0.237 & 0.239 \\
+\bottomrule
+\multicolumn{5}{l}{\small $^\dagger$Early stopping hit the 200-epoch cap (197--200).} \\
+\end{tabular}}
+\end{table}
+
+The distance to C-HMCNN on FunCat depends on the training recipe,
+not on the sparse R formulation, which reproduces the dense constraint
+exactly, in both the forward pass and the MCLoss gradient (checked in
+the test suite).  Raising dropout from 0.3 to C-HMCNN's 0.7 accounts
+for most of the gap ($+0.004$ AUPRC on average).  Batch 4 does not
+change AUPRC but converges in about half the epochs, which keeps the
+200-epoch budget from binding (spo).  With both, the model is within
+0.003 AUPRC of C-HMCNN on average.
+
+\subsection{Cross-Domain Results (Enron, Diatoms, ImCLEF)}
+\label{sec:others}
+
+\begin{table*}[t]
+\centering
+\caption{AUPRC on the cross-domain datasets: email classification
+(Enron), microscopy (Diatoms) and medical imaging (ImCLEF), all with
+pre-extracted ARFF features.  Ours: MLP trained with BCE, the hinge
+penalty, or MCLoss through the sparse R, reconciled at inference, plus
+\textbf{Ours + H-MLCL+H-KNN} (the validation-selected blend, paired rerun;
+AUPRC without \texttt{DepthCal}, F1 in the note), mean
+$\pm$ std over three seeds.  These releases ship no validation partition,
+so 20\% of the training file is held out for early stopping and the
+threshold, and merged back for the refit; the test split is used once.
+Published baselines from their papers.
+\textbf{Bold}: best.}
+\label{tab:others}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+\textbf{Dataset} & \textbf{Domain} & \textbf{Nodes} & \textbf{C-HMCNN} &
+\textbf{HMCN-F} & \textbf{Ours} & \textbf{Ours} & \textbf{Ours} & \textbf{Ours +} & \textit{Surj}$^\dagger$ \\
+& & & & & \textbf{BCE + rec.} & \textbf{Hinge + rec.} & \textbf{MCLoss + rec.} & \textbf{H-MLCL+H-KNN} & \textit{(reported)} \\
+\midrule
+enron      & Email (TF-IDF)  & 57  & 0.756 & 0.724 & 0.762 $\pm$ 0.002 & 0.762 $\pm$ 0.002 & 0.763 $\pm$ 0.001 & \textbf{0.764} $\pm$ 0.001 & \textit{0.743} \\
+imclef07a  & Medical images  & 97  & 0.956 & 0.950 & \textbf{0.957} $\pm$ 0.000 & 0.956 $\pm$ 0.000 & 0.955 $\pm$ 0.002 & \textbf{0.957} $\pm$ 0.000 & \textit{0.943} \\
+imclef07d  & Medical images  & 47  & \textbf{0.927} & 0.920 & 0.925 $\pm$ 0.002 & 0.924 $\pm$ 0.003 & 0.922 $\pm$ 0.001 & 0.925 $\pm$ 0.002 & \textit{0.917} \\
+diatoms    & Microscopy      & 399 & 0.758 & 0.530 & \textbf{0.785} $\pm$ 0.003 & 0.780 $\pm$ 0.004 & 0.772 $\pm$ 0.004 & 0.778 $\pm$ 0.006 & \textit{0.772} \\
+\midrule
+\textit{Avg} & --            & --  & 0.849 & 0.781 & \textbf{0.857} & 0.855 & 0.853 & 0.856 & \textit{0.844} \\
+\bottomrule
+\multicolumn{10}{p{0.97\textwidth}}{\small $^\dagger$Reported, not verifiable
+(code never released; Section~\ref{sec:surj}).  F1 (BCE + rec.): enron 0.674, imclef07a 0.899, imclef07d 0.848, diatoms 0.752 (avg 0.793).  F1 (hinge + rec.): enron 0.677, imclef07a 0.901, imclef07d 0.851, diatoms 0.741.  F1 (Ours + H-MLCL+H-KNN, \texttt{DepthCal} selected on validation; its trunk is the MCLoss model on enron and the BCE model elsewhere): enron 0.680, imclef07a 0.900, imclef07d 0.849, diatoms 0.754 (avg 0.796).  Hidden size from the registry, dropout 0.3, batch 32, early stopping (patience 20, at most 200 epochs).} \\
+\end{tabular}
+}
+\end{table*}
+
+Table~\ref{tab:others} shows that the global method transfers to three
+domains beyond scientific text and genomics.  Under the
+validation-only protocol our BCE model with reconciliation matches or
+exceeds C-HMCNN on three of the four datasets (enron $+0.006$,
+imclef07a $+0.001$, diatoms $+0.027$ AUPRC; average $0.857$ vs.\ $0.849$),
+with the largest margin on \texttt{diatoms} ($0.785$ vs.\ $0.758$ for
+C-HMCNN and $0.530$ for HMCN-F).  The \texttt{H-MLCL+H-KNN} blend does not
+improve on this: it averages $0.856$, is $0.001$ above its baseline on
+\texttt{enron} and $0.007$ below it on \texttt{diatoms}
+(Section~\ref{sec:sr_gae}).  Hinge averages
+0.855, between BCE and MCLoss, and is the best arm on none of the four
+datasets.  Diatoms, the
+largest of these hierarchies (399 classes), needs a long schedule: early
+stopping selects 100--150 epochs there.
+
+Unlike FunCat and GO, these datasets do not reward MCLoss: its raw
+outputs collapse (AUPRC 0.54--0.79 on diatoms and ImCLEF) and only
+reconciliation recovers them, ending 0.002--0.013 below the
+BCE-trained model, except on enron where the two are tied.
+Reconciliation of the BCE model helps on all four ($+0.004$ AUPRC on
+average).
+
+These results illustrate the platform's \textbf{cross-domain
+generality}: the same architecture (MLP + R-matrix), without any
+domain-specific tuning, runs across scientific text, email, genomics,
+microscopy, and medical imaging.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_cross_domain.pdf}
+\caption{Performance overview across 10 representative datasets from
+five domains (text, FunCat, Gene Ontology, genomic, and cross-domain
+ARFF); the four ARFF cross-domain datasets of
+Table~\ref{tab:others} are enron, diatoms, imclef07a, and imclef07d.
+All bars use the global MLP with reconciliation on frozen or pre-extracted
+features, except WOS, which is the fine-tuned SPECTER2 model.}
+\label{fig:cross}
+\end{figure*}
+
+\subsection{GBDT vs.\ Global: Precision-Recall Trade-off}
+
+Table~\ref{tab:pr} compares the two heads on the same features: the
+global MLP trades precision for recall relative to the tree ensemble.
+
+\begin{table*}[t]
+\centering
+\caption{Precision/recall on FunCat (avg across the 10 datasets, FunCat
+protocol, threshold chosen on validation).}
+\label{tab:pr}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} \\
+\midrule
+global + H-MLCL+H-KNN + DepthCal      & 0.26 & \textbf{0.36} & \textbf{0.300} \\
+global (MLP + R)                      & 0.25 & \textbf{0.36} & 0.296 \\
+tabular\_gbdt                         & \textbf{0.27} & 0.31 & 0.285 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+The global MLP trades precision for recall relative to GBDT ($-2$ precision
+and $+5$ recall points, respectively): bottom-up max propagation raises parent
+scores, and with them recall, at the cost of precision.  The R-matrix's
+own contribution on FunCat is neutral (Table~\ref{tab:ablation}), so
+this gap is driven by the head rather than by the constraint.
+
+\subsection{Training Cost}
+
+Table~\ref{tab:gpu} reports the wall-clock training time of one protocol run
+(the early-stopped fit plus, on the ARFF families, the refit on training +
+validation) on an RTX 3060, averaged over the datasets of each family and
+three seeds.  MCLoss is the most expensive objective, by a factor of about
+2.5 over BCE on FunCat, Gene Ontology, and text.  End-to-end fine-tuning of
+the transformer (WOS) costs about 26 minutes per epoch over the 30,070
+training documents, so each WOS seed takes about 4.4\,h (a 10-epoch budget,
+with the epoch chosen on validation).
+
+\begin{table}[!ht]
+\centering
+\caption{Training time of one run in seconds (RTX 3060; mean over datasets and
+seeds, with the range of per-dataset means in parentheses).  GBDT runs on CPU,
+one run per dataset.}
+\label{tab:gpu}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Family} & \textbf{BCE} & \textbf{Hinge} & \textbf{MCLoss} \\
+\midrule
+FunCat (10)        & 103 (39--159) & 246 (105--572) & 254 (99--518) \\
+Gene Ontology (9)  & 212 (66--668) & 236 (63--635)  & 524 (201--842) \\
+Cross-domain (4)   & 59 (4--114)   & 77 (4--132)    & 104 (5--198) \\
+Text, frozen (4)   & 87 (28--249)  & 146 (36--453)  & 260 (56--842) \\
+\midrule
+GBDT, FunCat (CPU) & \multicolumn{3}{c}{303} \\
+WOS globalE2E (per epoch) & \multicolumn{3}{c}{1,579} \\
+WOS globalE2E (10 epochs) & \multicolumn{3}{c}{15,790} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Sparse R-Matrix Validation on Gene Ontology}
+\label{sec:go_results}
+
+We evaluate the sparse formulation on all nine Gene Ontology datasets
+in three ways.  Table~\ref{tab:sparse_mem} measures the GPU memory of
+one reconciliation step for the dense and sparse operators.
+Table~\ref{tab:sparse} reports, per dataset, what sparse reconciliation
+adds to the BCE-trained model under the full protocol of the FunCat
+experiments (dropout 0.7, batch 4, early
+stopping and threshold on validation, refit on training + validation,
+three seeds).  Table~\ref{tab:go_sota} then compares the three
+objectives against the published baselines under the same protocol.
+
+\begin{table*}[t]
+\centering
+\caption{Peak allocated GPU memory of one reconciliation step on
+\texttt{seq\_GO} ($C{=}4{,}134$, $E{=}5{,}839$) on an RTX 3060 (12~GB),
+without and with a backward pass through the operator.  ``Dense
+float64'' is the reference C-HMCNN operator; OOM = out of memory.  The
+dense and sparse outputs are identical (maximum absolute difference
+0).}
+\label{tab:sparse_mem}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Operator} & \textbf{Mode} & $B{=}4$ & $B{=}32$ & $B{=}64$ & $B{=}128$ & $B{=}256$ \\
+\midrule
+Dense float64 & forward  & 0.51~GiB & 4.08~GiB & 8.16~GiB & OOM & OOM \\
+Dense float64 & backward & 1.02~GiB & 8.15~GiB & OOM & OOM & OOM \\
+Dense float32 & forward  & 0.25~GiB & 2.04~GiB & 4.08~GiB & 8.16~GiB & OOM \\
+Dense float32 & backward & 0.51~GiB & 4.08~GiB & 8.15~GiB & OOM & OOM \\
+Sparse        & forward  & 0.3~MB & 2~MB & 4~MB & 9~MB & 17~MB \\
+Sparse        & backward & 3~MB & 21~MB & 43~MB & 85~MB & 171~MB \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Sparse reconciliation on the 9 Gene Ontology datasets
+(3,128--4,134 nodes): BCE-trained model before and after
+\texttt{BlockDiagonalR} reconciliation, full protocol, mean of three
+seeds.  $\Delta$ is the mean paired difference (reconciled minus raw).}
+\label{tab:sparse}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Dataset} & \textbf{Nodes} & \textbf{Raw AUPRC} & \textbf{Rec.\ AUPRC} &
+\textbf{$\Delta$AUPRC} & \textbf{Raw F1} & \textbf{Rec.\ F1} & \textbf{$\Delta$F1} \\
+\midrule
+cellcycle\_GO & 4{,}126 & 0.4052 & 0.4066 & +0.0013 & 0.4333 & 0.4332 & $-$0.0001 \\
+derisi\_GO    & 4{,}120 & 0.3682 & 0.3684 & +0.0003 & 0.4073 & 0.4076 & +0.0003 \\
+eisen\_GO     & 3{,}574 & 0.4512 & 0.4526 & +0.0014 & 0.4669 & 0.4670 & +0.0001 \\
+expr\_GO      & 4{,}132 & 0.4360 & 0.4390 & +0.0029 & 0.4530 & 0.4545 & +0.0015 \\
+gasch1\_GO    & 4{,}126 & 0.4303 & 0.4319 & +0.0016 & 0.4501 & 0.4504 & +0.0003 \\
+gasch2\_GO    & 4{,}132 & 0.4093 & 0.4113 & +0.0019 & 0.4375 & 0.4378 & +0.0003 \\
+pheno\_GO     & 3{,}128 & 0.3421 & 0.3418 & $-$0.0003 & 0.3913 & 0.3910 & $-$0.0003 \\
+seq\_GO       & 4{,}134 & 0.4370 & 0.4417 & \textbf{+0.0046} & 0.4576 & 0.4607 & \textbf{+0.0031} \\
+spo\_GO       & 4{,}120 & 0.3780 & 0.3788 & +0.0008 & 0.4147 & 0.4149 & +0.0002 \\
+\midrule
+\textit{Avg}  & --   & 0.4064 & 0.4080 & +0.0016 & 0.4346 & 0.4352 & +0.0006 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+The sparse R-matrix achieves \textbf{zero hierarchy violations}
+on all GO datasets while using $O(C{+}E)$ memory.  Key findings:
+
+\textbf{1. Memory.} The dense R-matrix itself is small: $C^2 \times 4$
+bytes ($\approx$65~MB for $C{=}4{,}126$).  The cost is the
+batch$\times C\times C$ tensor that the dense operator materializes
+(Table~\ref{tab:sparse_mem}).  With the float64 broadcast of the
+reference implementation, one reconciliation step at batch 64 peaks at
+8.2~GiB and fits in a 12~GB GPU, but back-propagating through it, as
+MCLoss requires, runs out of memory at batch 64; in float32 the same
+happens at batch 128.  The sparse operator needs 4~MB for the forward
+step and 43~MB with the backward pass at batch 64 (171~MB at batch
+256), and stores only the graph edges ($\sim$46~KB, $>1{,}400\times$
+less than the dense matrix).
+At C-HMCNN's batch size of 4 the dense step does fit
+(0.5~GiB per reconciliation, 1.0~GiB with the backward pass), so on
+these benchmarks the
+sparse formulation removes the batch-size ceiling rather than being the
+only way to train; its cost grows with $B\cdot E$ instead of
+$B\cdot C^2$.
+
+\textbf{2. AUPRC improvement.} Sparse reconciliation improves AUPRC on
+eight of the nine datasets (avg +0.0016), driven by the recall gain of
+bottom-up max propagation (Table~\ref{tab:pr}, Figure~\ref{fig:go}).
+The largest gain is on seq\_GO (+0.0046 AUPRC); pheno\_GO loses
+0.0003.
+
+\textbf{3. Micro-F1.} With the threshold chosen on validation,
+reconciliation changes Micro-F1 little: it rises on seven of the nine
+datasets, by +0.0006 on average and at most +0.0031 (seq\_GO), and
+falls by 0.0001 on cellcycle\_GO and 0.0003 on pheno\_GO.
+
+\textbf{4. Training time.} Under
+the full protocol of Table~\ref{tab:go_sota} (batch 4, early stopping,
+refit) a seed takes 3--14 minutes per dataset, including the
+per-epoch validation over $\sim$4{,}000 classes.
+
+\begin{table*}[t]
+\centering
+\caption{AUPRC on Gene Ontology datasets (test split, mean $\pm$ std
+over three seeds).  Ours: MLP trained with BCE, the hinge penalty, or
+MCLoss through the sparse R formulation, reconciled at inference, plus
+\textbf{Ours + H-MLCL+H-KNN} (the validation-selected blend, paired rerun), under
+the FunCat protocol (dropout 0.7, batch 4, early stopping on validation,
+refit on training + validation).  Published baselines from their papers.}
+\label{tab:go_sota}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Dataset} & \textbf{C-HMCNN} & \textbf{HMCN-F} &
+\textbf{Ours} & \textbf{Ours} & \textbf{Ours} & \textbf{Ours +} & \textit{Surj}$^\dagger$ \\
+& \textbf{(NeurIPS'20)} & \textbf{(ICML'18)} &
+\textbf{BCE + rec.} & \textbf{Hinge + rec.} & \textbf{MCLoss + rec.} & \textbf{H-MLCL+H-KNN} & \textit{(reported)} \\
+\midrule
+cellcycle\_GO & \textbf{0.413} & 0.400 & 0.407 $\pm$ 0.003 & 0.408 $\pm$ 0.002 & 0.408 $\pm$ 0.002 & 0.412 $\pm$ 0.001 & \textit{0.460} \\
+derisi\_GO    & 0.370 & 0.369 & 0.368 $\pm$ 0.001 & 0.369 $\pm$ 0.001 & 0.369 $\pm$ 0.000 & \textbf{0.371} $\pm$ 0.000 & \textit{0.445} \\
+eisen\_GO     & 0.455 & 0.440 & 0.453 $\pm$ 0.001 & 0.454 $\pm$ 0.001 & 0.454 $\pm$ 0.000 & \textbf{0.459} $\pm$ 0.000 & \textit{0.487} \\
+expr\_GO      & 0.447 & \textbf{0.452} & 0.439 $\pm$ 0.003 & 0.440 $\pm$ 0.003 & 0.439 $\pm$ 0.003 & 0.447 $\pm$ 0.002 & \textit{0.477} \\
+gasch1\_GO    & 0.436 & 0.428 & 0.432 $\pm$ 0.001 & 0.433 $\pm$ 0.001 & 0.433 $\pm$ 0.002 & \textbf{0.438} $\pm$ 0.002 & \textit{0.481} \\
+gasch2\_GO    & 0.414 & \textbf{0.465} & 0.411 $\pm$ 0.001 & 0.412 $\pm$ 0.001 & 0.413 $\pm$ 0.002 & 0.416 $\pm$ 0.002 & \textit{0.473} \\
+pheno\_GO     & -- & -- & 0.342 $\pm$ 0.001 & 0.342 $\pm$ 0.001 & 0.342 $\pm$ 0.000 & 0.342 $\pm$ 0.000 & -- \\
+seq\_GO       & 0.446 & 0.447 & 0.442 $\pm$ 0.002 & 0.439 $\pm$ 0.006 & 0.446 $\pm$ 0.001 & \textbf{0.451} $\pm$ 0.001 & \textit{0.478} \\
+spo\_GO       & \textbf{0.382} & 0.376 & 0.379 $\pm$ 0.000 & 0.379 $\pm$ 0.000 & 0.379 $\pm$ 0.000 & 0.380 $\pm$ 0.000 & \textit{0.439} \\
+\midrule
+\textit{Avg (8 common)} & 0.420 & \textbf{0.422} & 0.416 & 0.417 & 0.418 & \textbf{0.422} & \textit{0.468} \\
+\bottomrule
+\multicolumn{8}{p{0.97\textwidth}}{\small $^\dagger$Reported, not verifiable (code never
+released; see Section~\ref{sec:surj}); excluded from the bold marks.
+pheno\_GO has no published baselines. With \texttt{DepthCal} selected on validation, the 9-dataset mean GO Micro-F1 of the blend is $0.440$, against $0.438$ for MCLoss + rec.} \\
+\end{tabular}
+}
+\end{table*}
+
+\textbf{Comparison with C-HMCNN and HMCN-F.} Under the FunCat protocol,
+MCLoss through the sparse R averages 0.418 against 0.420 for C-HMCNN
+and 0.422 for HMCN-F (Table~\ref{tab:go_sota}). The \texttt{H-MLCL+H-KNN}
+blend, in the paired rerun of Section~\ref{sec:sr_gae}, is above its own
+baseline on all 9 GO datasets ($+0.0035$ on average) and brings the
+8-dataset average to $0.4216$, which rounds to the $0.422$ of HMCN-F and is
+$0.002$ above C-HMCNN. It is above C-HMCNN on five of the eight datasets
+(\texttt{derisi\_GO}, \texttt{eisen\_GO}, \texttt{gasch1\_GO},
+\texttt{gasch2\_GO}, and \texttt{seq\_GO}, by $0.001$--$0.005$), level on
+\texttt{expr\_GO}, and below on \texttt{cellcycle\_GO} and \texttt{spo\_GO}
+(by $0.001$ and $0.002$); HMCN-F remains far ahead on \texttt{gasch2\_GO}
+($0.465$ vs.\ $0.416$). The same gain is obtained with random prototypes
+(Section~\ref{sec:sr_gae}), so it reflects the retrieval term rather than the
+ontology embedding.  As on
+FunCat, the training recipe matters more than the sparse
+formulation: early stopping on validation selects between 7 and 113
+epochs instead of a fixed 20, with dropout 0.7 and batch 4.  The
+training objective matters less on GO: BCE with reconciliation only at
+inference reaches 0.416 and hinge 0.417, both within 0.002 of MCLoss.
+MCLoss's raw scores are
+poor (0.375 on average) and need the reconciliation they were trained
+through, whereas reconciliation adds +0.002 AUPRC to BCE (on 8 of 9 datasets;
+$-$0.0003 on pheno\_GO).
+
+\textbf{Surj on GO.} Surj~\cite{www2022ontology} reports 0.468 on
+average, 0.046 above C-HMCNN.  As on FunCat, those numbers come without
+code, and our reimplementation does not reach them
+(Section~\ref{sec:surj}), so they stay out of the comparison.  Our
+contribution here is \textbf{scalability}: the sparse formulation
+matches the published constraint-based models on the full Gene
+Ontology suite in $O(C{+}E)$ memory.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig3_go_reconciliation.pdf}
+\caption{Effect of sparse reconciliation on the BCE-trained model across
+the 9 Gene Ontology datasets (reconciled minus raw $\Delta$AUPRC and
+$\Delta$Micro-F1, mean $\pm$ std over three seeds; full protocol of
+Table~\ref{tab:sparse}). AUPRC improves on 8 of 9 datasets (avg +0.0016).}
+\label{fig:go}
+\end{figure*}
+
+\subsection{Reproducing Surj}
+\label{sec:surj}
+
+Surj~\cite{www2022ontology} is the only published model above the
+constraint-based methods on FunCat and GO, by 5.5--29\% AUPRC over C-HMCNN (up
+to 31\% over the stronger baseline).  Its code
+was announced but never released, so we reimplemented it
+(\url{https://github.com/Sette/surj-repro}, tag \texttt{surj-repro-2026-11}) from the paper alone, on top of
+the components it says it reuses.
+
+\textbf{What the paper fixes, and what we chose.}  Surj ``adopts the code
+provided by'' C-HMCNN for preprocessing and evaluation: we import
+C-HMCNN's parser unmodified, and the same pipeline reproduces C-HMCNN's
+published FunCat numbers to within 0.003 AUPRC.  Label embeddings come
+from a two-layer GCN graph autoencoder~\cite{kipf2016vgae} trained on
+the ontology without node features; samples are mapped by three fully
+connected layers to the embedding space, compared to every label by
+cosine similarity, and passed through one more fully connected layer
+and a sigmoid, trained with BCE at learning rate $10^{-3}$.  Batch size,
+epochs, dropout, layer sizes, embedding dimension and whether
+C-HMCNN's hierarchy constraint was kept are not reported; following the
+paper (``optimized with the validation set'', ``consistent across
+datasets''), we chose them by a staged search of 25 configurations on
+FunCat validation AUPRC (seed 0; the test split never scored).  The
+search kept batch 4, dropout 0.7, hidden size 512, embedding dimension
+16 and, notably, C-HMCNN's max-constraint module with MCLoss: without
+it the model produces $10^4$--$10^5$ hierarchy violations per dataset,
+while Surj reports none.  The validation AUPRC of all 25 configurations
+spans 0.187--0.217, far less than the gap below.
+
+\begin{table*}[t]
+\centering
+\caption{Surj as reported and as reimplemented (test AUPRC, FunCat,
+mean $\pm$ std over 10 seeds).  ``One-hot'' is the same network without
+ontology learning (Surj's Table~5).  All our runs have zero hierarchy
+violations.}
+\label{tab:surj_repro}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{2}{c}{\textbf{Surj}} & \multicolumn{2}{c}{\textbf{One-hot}} & \textbf{C-HMCNN} \\
+\textbf{Dataset} & reported & ours & reported & ours & published \\
+\midrule
+cellcycle & 0.269 & 0.224 $\pm$ 0.003 & 0.211 & 0.155 $\pm$ 0.003 & 0.255 \\
+derisi    & 0.231 & 0.182 $\pm$ 0.004 & 0.209 & 0.156 $\pm$ 0.002 & 0.195 \\
+eisen     & 0.392 & 0.264 $\pm$ 0.003 & 0.281 & 0.161 $\pm$ 0.002 & 0.306 \\
+expr      & 0.382 & 0.258 $\pm$ 0.004 & 0.223 & 0.154 $\pm$ 0.001 & 0.302 \\
+gasch1    & 0.369 & 0.251 $\pm$ 0.006 & 0.256 & 0.155 $\pm$ 0.003 & 0.286 \\
+gasch2    & 0.273 & 0.229 $\pm$ 0.004 & 0.208 & 0.155 $\pm$ 0.003 & 0.258 \\
+seq       & 0.341 & 0.251 $\pm$ 0.006 & 0.218 & 0.153 $\pm$ 0.002 & 0.292 \\
+spo       & 0.241 & 0.194 $\pm$ 0.004 & 0.209 & 0.157 $\pm$ 0.002 & 0.215 \\
+\midrule
+\textit{Avg} & 0.312 & 0.232 & 0.227 & 0.156 & 0.264 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\textbf{Outcome.}  Our reimplementation averages 0.232 on FunCat,
+0.080 below the reported 0.312 and 0.032 below C-HMCNN
+(Table~\ref{tab:surj_repro}); it is below C-HMCNN on every dataset.  The
+ontology embeddings do help the cosine head: the same network with
+one-hot labels averages 0.156, so the graph autoencoder adds +0.076,
+in the direction Surj reports (+0.085 over its one-hot baseline).  The
+head itself, however, is weaker than C-HMCNN's plain output layer on
+the same data, and the embeddings only recover part of that loss.
+
+\textbf{GO and cross-domain datasets} (same recipe, three seeds).  On
+the eight GO datasets our reimplementation averages 0.352 (per dataset
+0.308--0.396), against 0.468 reported and 0.420 for C-HMCNN.  On the
+cross-domain sets it reaches 0.713 on enron, 0.914 on imclef07a and
+0.904 on imclef07d (reported: 0.743, 0.943, 0.917), and fails on
+diatoms (0.279 vs.\ 0.772 reported): the FunCat-selected recipe, which the
+Surj paper says it kept identical across datasets, does not transfer to
+its 399 labels.  All runs have zero hierarchy violations.
+
+\textbf{Can the evaluation explain the gap?}  We saved every test score
+and recomputed AUPRC under the variants a reimplementation might slip
+into.  Keeping the always-positive root column, or averaging precision
+per sample instead of pooling, brings our average to 1.12$\times$ and
+1.09$\times$ the reported values, but the per-dataset ratios range from
+0.92 to 1.36, and the same changes inflate C-HMCNN to 1.45$\times$ and
+1.40$\times$ its published numbers.  No single metric maps both models
+to their published figures, so we find no evaluation detail that
+accounts for the reported results.  We also note two internal
+inconsistencies in the Surj paper: in its Table~4 the ``V1'' column
+(20\% of the leaves removed from the ontology) repeats the full-ontology
+numbers of its Table~2 exactly, and the baseline column repeats its
+Table~5.
+
+\textbf{Conclusion.}  Without the authors' code, Surj's numbers cannot be
+verified, and a reimplementation that follows the paper and reproduces
+its reference pipeline does not approach them.  We report them in
+Tables~\ref{tab:funcat}, \ref{tab:go_sota} and~\ref{tab:others} as
+published, marked as unverified, and leave them out of every ranking and
+statistical test.  The reimplementation, its recipes, per-seed results
+and test scores are released for inspection.
+
+\subsection{Autoencoders in Our Model and the Sibling-Repulsive GAE}
+\label{sec:autoenc}
+
+If ontology embeddings carry information that the binary R-matrix does
+not, they should help our model too.  We tried three ways of adding an
+autoencoder to the global model of Table~\ref{tab:funcat}, keeping its
+MLP trunk, MCLoss through the sparse R, reconciled outputs and FunCat
+recipe (\texttt{experiments/run\_autoencoder.py}):
+\begin{itemize}
+  \item \textbf{GAE hybrid}: Surj's branch (projection to $D$
+    dimensions, cosine with frozen graph-autoencoder label embeddings,
+    a $V{\times}V$ layer) added to our output logits through a learnable
+    scale initialized at zero, so training starts from the baseline and
+    uses the embeddings only if they help; $D\in\{16,64\}$.
+  \item \textbf{Feature DAE}: the two hidden layers pretrained as a
+    denoising autoencoder of the training features (20\% masking, 100
+    epochs), then fine-tuned; optionally keeping the reconstruction as an
+    auxiliary loss (weight 0.1).
+  \item \textbf{Label AE} (C2AE-style): features and label vectors
+    mapped to a shared latent space and decoded to the labels, with
+    reconstruction and latent matching weighted by
+    $\lambda\in\{0.1,1\}$.
+\end{itemize}
+All variants were screened on validation only (seed 0, early stopping,
+test never scored), against the baseline rerun in the same code path.
+
+\begin{table*}[t]
+\centering
+\caption{Autoencoder screening on FunCat: validation AUPRC of the
+baseline (MLP + MCLoss + rec.) and difference of each variant.}
+\label{tab:autoenc}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+& & \multicolumn{2}{c}{\textbf{GAE hybrid}} & \multicolumn{2}{c}{\textbf{Feature DAE}} & \multicolumn{2}{c}{\textbf{Label AE}} \\
+\textbf{Dataset} & \textbf{Baseline} & $D{=}16$ & $D{=}64$ & plain & + aux & $\lambda{=}0.1$ & $\lambda{=}1$ \\
+\midrule
+cellcycle & 0.2306 & +0.0021 & +0.0031 & +0.0000 & $-$0.0017 & $-$0.0203 & $-$0.0176 \\
+church    & 0.1721 & +0.0004 & +0.0005 & $-$0.0033 & $-$0.0076 & +0.0037 & +0.0025 \\
+derisi    & 0.1788 & +0.0041 & +0.0041 & $-$0.0054 & $-$0.0079 & +0.0033 & $-$0.0001 \\
+eisen     & 0.2817 & +0.0018 & +0.0027 & $-$0.0047 & $-$0.0100 & $-$0.0181 & $-$0.0214 \\
+expr      & 0.2669 & $-$0.0002 & +0.0006 & +0.0070 & +0.0028 & $-$0.0103 & $-$0.0172 \\
+gasch1    & 0.2593 & +0.0009 & +0.0014 & $-$0.0016 & $-$0.0069 & $-$0.0080 & $-$0.0175 \\
+gasch2    & 0.2344 & $-$0.0030 & $-$0.0026 & +0.0027 & $-$0.0035 & $-$0.0199 & $-$0.0254 \\
+pheno     & 0.1856 & +0.0001 & +0.0001 & $-$0.0024 & $-$0.0048 & $-$0.0324 & $-$0.0385 \\
+seq       & 0.2708 & $-$0.0024 & $-$0.0017 & +0.0173 & +0.0097 & +0.0006 & $-$0.0113 \\
+spo       & 0.1881 & $-$0.0013 & $-$0.0017 & $-$0.0129 & $-$0.0167 & $-$0.0040 & $-$0.0088 \\
+\midrule
+\textit{Mean} & 0.2269 & +0.0002 & +0.0007 & $-$0.0003 & $-$0.0047 & $-$0.0105 & $-$0.0155 \\
+\textit{Wins} & -- & 6/10 & 7/10 & 4/10 & 2/10 & 3/10 & 1/10 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\textbf{Screening.}  Only the GAE hybrid improves on the baseline on
+average, and only barely (+0.0007 with $D{=}64$, better on 7 of 10
+datasets; Table~\ref{tab:autoenc}).  Pretraining on the features helps
+on seq and expr and hurts elsewhere; the label autoencoder loses
+0.010--0.016 on average.  The cosine-only head of Surj, without our free
+output layer, collapses in our model (0.18 vs.\ 0.25 on cellcycle): the
+graph-autoencoder embeddings of sibling labels are nearly parallel
+(cosine $\geq 0.997$ for the closest 10\% of pairs), so the head cannot
+separate them.
+
+\textbf{Test.}  The GAE hybrid with $D{=}64$, run under the full
+protocol (refit, threshold on validation, three seeds), averages 0.262
+on the eight common FunCat datasets against 0.261 for the baseline and
+0.264 for C-HMCNN (Table~\ref{tab:funcat}).  It is above the baseline on
+7 of 10 FunCat datasets (+0.0016 on average; Wilcoxon signed-rank
+$p=0.049$, uncorrected) and above C-HMCNN on derisi and spo.  On the
+cross-domain datasets the change is +0.0005 on average (diatoms +0.004,
+enron $-$0.002).  We did not run it on GO, where the screening gain was
+below our 0.003 threshold.  When they complement, rather than replace, the
+free output layer, ontology embeddings therefore change FunCat AUPRC by an
+amount that is within seed noise; nothing close to the 5.5--29\% that Surj reports over
+C-HMCNN (up to 31\% over the stronger baseline).
+
+\subsubsection{Diagnosing and Resolving Sibling Collinearity Collapse: SR-GAE}
+\label{sec:sr_gae}
+
+Why does a pure cosine-similarity classifier over standard Graph Autoencoder
+(GAE) embeddings fail on hierarchical taxonomies? In
+Surj~\cite{www2022ontology}, a two-layer GCN encoder
+$\mathbf{Z} = \tilde{\mathbf{A}}\,\text{ReLU}(\tilde{\mathbf{A}}\mathbf{X}\mathbf{W}_0)\mathbf{W}_1$
+is trained to reconstruct the adjacency matrix $\mathbf{A} + \mathbf{I}$ via an
+inner-product decoder $\sigma(\mathbf{Z}\mathbf{Z}^\top)$ with positive edge
+weight $w_+ = (C^2 - P)/P \gg 1$. Two structural mechanisms in taxonomic trees
+and DAGs interact to cause severe \emph{sibling collinearity collapse}:
+\begin{enumerate}
+  \item \textbf{Children aligned with a parent are aligned with each other:}
+    Let a parent $p$ have $K \ge 2$ children with unit-norm embeddings
+    $\hat{\mathbf{z}}_p, \hat{\mathbf{z}}_{c_i} \in \mathbb{S}^{D-1}$, and
+    suppose every parent--child cosine is at least $a \ge 0$. With
+    $\mathbf{s} = \sum_{i} \hat{\mathbf{z}}_{c_i}$, the Cauchy--Schwarz
+    inequality gives $Ka \le \langle \hat{\mathbf{z}}_p, \mathbf{s} \rangle \le
+    \|\mathbf{s}\|_2$, and since $\|\mathbf{s}\|_2^2 = K + \sum_{i \ne j}
+    \cos(\hat{\mathbf{z}}_{c_i}, \hat{\mathbf{z}}_{c_j})$, the mean cosine
+    over the $K(K-1)$ ordered sibling pairs satisfies
+    \begin{equation}
+    \overline{\cos}_{\text{sib}} \;\ge\; \frac{K a^2 - 1}{K - 1}.
+    \label{eq:parseval_bound}
+    \end{equation}
+    The weighted GAE objective drives $a \to 1$ along every parent--child
+    edge, and Eq.~\eqref{eq:parseval_bound} then forces the sibling cosines to
+    $1$ as well: the children of a node end up on the same ray. Conversely,
+    mutually orthogonal siblings ($\overline{\cos}_{\text{sib}} = 0$) are only
+    possible when $a \le 1/\sqrt{K}$, which is Bessel's inequality for the
+    orthonormal family $\{\hat{\mathbf{z}}_{c_i}\}$.
+  \item \textbf{Intra- vs.\ Inter-Subtree Negative Asymmetry:} In a taxonomy
+    with $S$ major subtrees, over $(1 - 1/S)$ of non-edge pairs $(u,v) \notin
+    \mathcal{E}$ lie in \emph{different} subtrees. Standard GAE satisfies the
+    negative reconstruction term by pushing distinct subtrees apart while
+    two-layer Laplacian smoothing ($\tilde{\mathbf{A}}^2$) averages sibling
+    nodes that share the same parent neighborhood.
+\end{enumerate}
+
+To overcome this geometric bottleneck without requiring external text descriptions
+or incurring the $O(B^2)$ per-batch overhead of instance-level hierarchical
+contrastive learning~\cite{himulcone2022,hcl4qc2023,hill2024},
+we introduce the \textbf{Sibling-Repulsive Graph Autoencoder (\texttt{SR-GAE})},
+which combines two modifications in \texttt{hmc-torch}:
+\begin{enumerate}
+  \item \textbf{Ego-Preserving Residual GCN Encoder:} Each layer augments
+    neighborhood smoothing with a linear skip connection that preserves each
+    node's ego-identity:
+    \begin{multline}
+    \mathbf{H}^{(l)} = \tilde{\mathbf{A}}\mathbf{H}^{(l-1)}\mathbf{W}_{\text{neigh}}^{(l)} \\
+    + \alpha_{\text{skip}}\,\mathbf{H}^{(l-1)}\mathbf{W}_{\text{self}}^{(l)},
+    \quad \alpha_{\text{skip}} = 0.5.
+    \label{eq:res_gcn}
+    \end{multline}
+  \item \textbf{Sibling-Repulsive Angular Hinge Objective:} Let
+    $\mathcal{S} = \{(u,v) : u < v,\; \text{Pa}(u) \cap \text{Pa}(v) \neq \emptyset\}$
+    denote the set of sibling pairs sharing at least one parent. We penalize
+    excessive cosine alignment between siblings on the unit hypersphere:
+    \begin{multline}
+    \mathcal{L}_{\text{SR-GAE}}(\mathbf{Z}) =
+    \mathcal{L}_{\text{GAE}}(\mathbf{Z}, \mathbf{A}+\mathbf{I}) \\ +
+    \lambda_{\text{sib}} \frac{1}{|\mathcal{S}|}
+    \sum_{(u,v) \in \mathcal{S}} \max\bigl(0,\; \cos(\hat{\mathbf{z}}_u, \hat{\mathbf{z}}_v) - m_{\text{sib}}\bigr)^2,
+    \label{eq:sr_gae}
+    \end{multline}
+    with $\lambda_{\text{sib}} = 5.0$ and margin $m_{\text{sib}} = 0.0$.
+    Eq.~\eqref{eq:sr_gae} spreads siblings toward mutual orthogonality around
+    their parent, at the price Eq.~\eqref{eq:parseval_bound} imposes: the
+    parent--child cosine can no longer approach $1$.
+\end{enumerate}
+Repairing the geometry is a separate matter from improving the classifier.
+To test the second, we use the prototypes in the post-hoc blend of
+Eq.~\eqref{eq:blend}: a contrastive projector trained against the frozen
+prototypes (\texttt{H-MLCL}, Eqs.~\eqref{eq:proto_cl}--\eqref{eq:inst_cl})
+supplies a prototype score and a $k$-NN retrieval score, and validation
+decides how much of each is mixed into the trunk scores before
+\texttt{BlockDiagonalR} reconciliation. Table~\ref{tab:sr_gae} is an internal
+ablation: every column is one of our own models.
+
+\begin{table*}[t]
+\centering
+\caption{Ablation of our own pipeline on all 27 benchmarks. \textbf{Std-GAE}
+is our reimplementation of the standard full-adjacency GAE (the encoder
+Surj~\cite{www2022ontology} adopts). The left block (seed 0) describes the
+embeddings: \textbf{SibCos med / p90} is the median and 90th-percentile
+sibling cosine, and \textbf{Cosine Head} is the test Micro-AUPRC of a
+classifier that scores classes only by cosine with the prototypes. The right
+block is the paired evaluation (mean of seeds 0/42/123; baseline and blends
+share one trunk per seed): test Micro-AUPRC of the baseline \textbf{MLP+R},
+of the \texttt{H-MLCL+H-KNN} blend with \textbf{SR-GAE} prototypes, and of
+the same blend with \textbf{random} prototypes; and test Micro-F1 of the
+baseline and of the blend with \texttt{DepthCal} switched on or off by
+validation F1. This table is \emph{not} a comparison against published
+methods; those are in Tables~\ref{tab:text}, \ref{tab:funcat},
+\ref{tab:others} and~\ref{tab:go_sota}.}
+\label{tab:sr_gae}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccccc}
+\toprule
+& \multicolumn{2}{c}{\textbf{Sibling Cosine (med / p90)}} & \multicolumn{3}{c}{\textbf{Cosine Head Test AUPRC}} & \multicolumn{3}{c}{\textbf{Paired Test AUPRC}} & \multicolumn{2}{c}{\textbf{Paired Test F1}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(lr){10-11}
+\textbf{Dataset} & \textbf{Std-GAE$^{\ddagger}$} & \textbf{SR-GAE} & \textbf{Std-GAE$^{\ddagger}$} & \textbf{SR-GAE} & $\Delta_{\text{cos}}$ & \textbf{MLP+R} & \textbf{+ blend (SR-GAE)} & \textbf{+ blend (random)} & \textbf{MLP+R} & \textbf{+ blend} \\
+\midrule
+cellcycle\_FUN   & 0.9204 / 0.9997 & \textbf{0.0124 / 0.0211} & 0.2015 & \textbf{0.2086} & $+$0.0071 ($+$3.5\%) & 0.2503 & 0.2543 & 0.2545 & 0.3015 & 0.3060 \\
+church\_FUN      & 0.9204 / 0.9997 & \textbf{0.0124 / 0.0191} & 0.1749 & \textbf{0.1796} & $+$0.0046 ($+$2.7\%) & 0.1809 & 0.1811 & 0.1808 & 0.2597 & 0.2601 \\
+derisi\_FUN      & 0.9204 / 0.9997 & \textbf{0.0124 / 0.0211} & 0.1802 & \textbf{0.1865} & $+$0.0063 ($+$3.5\%) & 0.1923 & 0.1943 & 0.1949 & 0.2674 & 0.2688 \\
+eisen\_FUN       & 0.9378 / 0.9998 & \textbf{0.0114 / 0.0198} & 0.1943 & \textbf{0.2384} & \textbf{$+$0.0441 ($+$22.7\%)} & 0.3025 & 0.3055 & 0.3063 & 0.3339 & 0.3405 \\
+expr\_FUN        & 0.9204 / 0.9997 & \textbf{0.0124 / 0.0191} & 0.1975 & \textbf{0.2266} & \textbf{$+$0.0291 ($+$14.7\%)} & 0.3009 & 0.3039 & 0.3029 & 0.3280 & 0.3381 \\
+gasch1\_FUN      & 0.9204 / 0.9997 & \textbf{0.0124 / 0.0191} & 0.2001 & \textbf{0.2132} & $+$0.0132 ($+$6.6\%) & 0.2821 & 0.2864 & 0.2870 & 0.3176 & 0.3211 \\
+gasch2\_FUN      & 0.9204 / 0.9997 & \textbf{0.0124 / 0.0191} & 0.2041 & \textbf{0.2160} & $+$0.0119 ($+$5.8\%) & 0.2539 & 0.2571 & 0.2577 & 0.3025 & 0.3080 \\
+pheno\_FUN       & 0.9073 / 0.9993 & \textbf{0.0117 / 0.0172} & 0.1360 & \textbf{0.1416} & $+$0.0055 ($+$4.1\%) & 0.1713 & 0.1715 & 0.1728 & 0.2436 & 0.2474 \\
+seq\_FUN         & 0.9204 / 0.9997 & \textbf{0.0124 / 0.0191} & 0.1991 & \textbf{0.2023} & $+$0.0032 ($+$1.6\%) & 0.2901 & 0.2941 & 0.2953 & 0.3258 & 0.3351 \\
+spo\_FUN         & 0.9204 / 0.9997 & \textbf{0.0124 / 0.0211} & 0.1840 & \textbf{0.1889} & $+$0.0050 ($+$2.7\%) & 0.2140 & 0.2153 & 0.2150 & 0.2766 & 0.2755 \\
+\midrule
+\textit{Mean (10 FunCat)} & 0.9208 / 0.9997 & \textbf{0.0122 / 0.0196} & 0.1872 & \textbf{0.2002} & \textbf{$+$0.0130 (10/10 wins)} & 0.2438 & 0.2464 & 0.2467 & 0.2957 & 0.3001 \\
+\midrule
+imclef07a\_others & 0.9972 / 1.0000 & \textbf{0.0084 / 0.0172} & 0.9136 & \textbf{0.9288} & $+$0.0152 ($+$1.7\%) & 0.9571 & 0.9570 & 0.9574 & 0.8994 & 0.8995 \\
+imclef07d\_others & 0.0958 / 0.9994 & \textbf{$-$0.0243 / 0.0145} & 0.8641 & \textbf{0.8994} & \textbf{$+$0.0353 ($+$4.1\%)} & 0.9245 & 0.9248 & 0.9245 & 0.8484 & 0.8491 \\
+diatoms\_others   & 0.8693 / 0.9999 & \textbf{0.0297 / 0.0684} & \textbf{0.6258} & 0.5621 & $-$0.0637$^\dagger$ & 0.7848 & 0.7780 & 0.7806 & 0.7522 & 0.7539 \\
+enron\_others     & 0.8445 / 0.9999 & \textbf{0.0066 / 0.0191} & \textbf{0.6923} & 0.6860 & $-$0.0063 ($-$0.9\%) & 0.7624 & 0.7636 & 0.7642 & 0.6774 & 0.6799 \\
+\midrule
+cellcycle\_GO     & 0.9729 / 0.9998 & \textbf{0.0375 / 0.1178} & \textbf{0.2550} & 0.2472 & $-$0.0078$^\dagger$ & 0.4080 & 0.4119 & 0.4119 & 0.4369 & 0.4404 \\
+derisi\_GO        & 0.9662 / 0.9992 & \textbf{0.0365 / 0.1142} & \textbf{0.2456} & 0.2270 & $-$0.0186$^\dagger$ & 0.3692 & 0.3707 & 0.3709 & 0.4088 & 0.4093 \\
+eisen\_GO         & 0.8931 / 0.9999 & \textbf{0.0361 / 0.1152} & 0.2661 & \textbf{0.2766} & $+$0.0106 ($+$4.0\%) & 0.4540 & 0.4586 & 0.4591 & 0.4709 & 0.4707 \\
+expr\_GO          & 0.9995 / 1.0000 & \textbf{0.0384 / 0.1271} & 0.2552 & \textbf{0.2613} & $+$0.0061 ($+$2.4\%) & 0.4393 & 0.4468 & 0.4460 & 0.4556 & 0.4621 \\
+gasch1\_GO        & 0.9729 / 0.9998 & \textbf{0.0377 / 0.1179} & 0.2498 & \textbf{0.2605} & $+$0.0107 ($+$4.3\%) & 0.4332 & 0.4377 & 0.4382 & 0.4526 & 0.4561 \\
+gasch2\_GO        & 0.9995 / 1.0000 & \textbf{0.0384 / 0.1269} & 0.2415 & \textbf{0.2622} & \textbf{$+$0.0207 ($+$8.6\%)} & 0.4133 & 0.4161 & 0.4161 & 0.4426 & 0.4434 \\
+pheno\_GO         & 0.9653 / 0.9990 & \textbf{0.0355 / 0.1073} & \textbf{0.2601} & 0.0797 & $-$0.1804$^\dagger$ & 0.3415 & 0.3419 & 0.3415 & 0.3913 & 0.3910 \\
+seq\_GO           & 0.9489 / 0.9999 & \textbf{0.0383 / 0.1170} & 0.2562 & \textbf{0.2651} & $+$0.0089 ($+$3.5\%) & 0.4464 & 0.4509 & 0.4511 & 0.4634 & 0.4691 \\
+spo\_GO           & 0.9662 / 0.9992 & \textbf{0.0368 / 0.1153} & 0.2568 & \textbf{0.2599} & $+$0.0031 ($+$1.2\%) & 0.3787 & 0.3803 & 0.3803 & 0.4170 & 0.4176 \\
+\midrule
+\textit{Mean (9 GO)} & 0.9649 / 0.9997 & \textbf{0.0372 / 0.1176} & \textbf{0.2540} & 0.2377 & $-$0.0163 (6/9 wins) & 0.4093 & 0.4128 & 0.4128 & 0.4377 & 0.4400 \\
+\midrule
+arxiv             & 0.9789 / 0.9981 & \textbf{0.0254 / 0.0561} & 0.5934 & \textbf{0.7146} & \textbf{$+$0.1212 ($+$20.4\%)} & 0.8026 & 0.8054 & 0.8056 & 0.7234 & 0.7262 \\
+wos               & 0.9060 / 0.9987 & \textbf{0.0321 / 0.0652} & 0.5975 & \textbf{0.7519} & \textbf{$+$0.1544 ($+$25.8\%)} & 0.8138 & 0.8168 & 0.8176 & 0.7462 & 0.7485 \\
+aapd              & 0.7390 / 0.9858 & \textbf{0.0221 / 0.0483} & 0.8158 & \textbf{0.8843} & $+$0.0685 ($+$8.4\%) & 0.9071 & 0.9077 & 0.9078 & 0.8232 & 0.8232 \\
+eurlex            & 0.9978 / 1.0000 & \textbf{0.0274 / 0.0849} & \textbf{0.1719} & 0.0912 & $-$0.0808$^\dagger$ & 0.8566 & 0.8574 & 0.8576 & 0.7888 & 0.7890 \\
+\midrule
+\textit{Mean (4 Text)} & 0.9054 / 0.9956 & \textbf{0.0267 / 0.0636} & 0.5447 & \textbf{0.6105} & \textbf{$+$0.0658 (3/4 wins)} & 0.8450 & 0.8468 & 0.8471 & 0.7704 & 0.7717 \\
+\bottomrule
+\multicolumn{11}{p{0.97\textwidth}}{\footnotesize All columns report test-split metrics under the validation-only protocol with zero hierarchy violations ($\text{GHV}=0$). $^{\ddagger}$Our own reimplementation, trained in the same code path; no published number appears in this table. $^\dagger$Hierarchy with a parent of more than $D=64$ children, whose siblings cannot all be mutually orthogonal. The cosine-head columns come from a single-seed run with a shorter training schedule and are comparable only with each other.}
+\end{tabular}%
+}
+\end{table*}
+
+\textbf{Geometry.} \texttt{SR-GAE} reduces the median sibling cosine from
+$0.0958$--$0.9995$ (90th percentile $0.9858$--$1.0000$) to
+$-0.0243$--$0.0384$ (90th percentile $\le 0.1271$) on all 27 hierarchies
+(Table~\ref{tab:sr_gae}, left block). A classifier that scores classes only
+by cosine with the prototypes benefits on 21 of the 27 datasets, including
+all 10 FunCat datasets (mean $0.1872 \to 0.2002$) and ArXiv, WOS and AAPD
+($+0.12$, $+0.15$ and $+0.07$), and loses on \texttt{diatoms},
+\texttt{enron}, three GO datasets and EUR-Lex. Such a head is, however, far
+below the MLP on every dataset (ArXiv $0.71$ vs.\ $0.80$; FunCat $0.20$
+vs.\ $0.24$), so these gains say that the repaired prototypes are better
+prototypes, not that they improve the final classifier.
+
+\textbf{Paired evaluation.} With baseline and blend sharing one trunk per
+seed, the \texttt{H-MLCL+H-KNN} blend changes test Micro-AUPRC by $+0.0022$
+on average over the 27 datasets (median $+0.0028$; Table~\ref{tab:sr_gae},
+right block). It is higher on 25 datasets (paired Wilcoxon $p = 1.9 \times
+10^{-5}$) and lower on \texttt{diatoms} ($-0.0068$) and \texttt{imclef07a}
+($-0.0001$); by family the mean change is $+0.0025$ on FunCat, $+0.0035$ on
+GO, $+0.0018$ on text, and $-0.0014$ on the cross-domain datasets. Three
+observations locate the source of this gain:
+\begin{itemize}
+  \item Validation assigns the prototype term zero weight ($\gamma = 0$) in
+    78 of the 81 runs. What is selected is the retrieval term, whose weight
+    $\beta$ sits at the upper end of the grid ($0.15$) in 60 runs.
+  \item Replacing the \texttt{SR-GAE} prototypes by random Gaussian vectors
+    when training the projector gives $+0.0025$ on average, higher than its
+    baseline on 23 datasets and higher than the \texttt{SR-GAE} variant on
+    19 of 27 ($p = 0.028$).
+  \item The gain is of the order of the seed standard deviation of the
+    baseline ($0.0002$--$0.0029$).
+\end{itemize}
+The improvement is therefore a small ensembling effect of nearest-neighbor
+retrieval in a label-supervised embedding; the sibling-repulsive geometry,
+although it removes the collapse, contributes nothing measurable to the
+reconciled classifier. Since $\beta$ reaches the edge of its grid on most
+runs, a wider grid might enlarge the retrieval gain; we did not extend it
+after seeing the test results.
+
+\subsection{Per-Level Analysis and Consistency-Preserving Depth Calibration}
+\label{sec:perlevel}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_per_level_f1.pdf}
+\caption{Micro-F1 by hierarchy depth on four representative datasets (BCE
+with reconciliation, mean of three seeds; the root is not evaluated).  F1
+falls moderately with depth on the two-level text hierarchies and much more
+on FunCat and GO, where the trend is not monotonic and the sparsest deep
+levels are effectively unlearnable.}
+\label{fig:perlevel}
+\end{figure*}
+
+Figure~\ref{fig:perlevel} shows F1 broken down by hierarchy depth. On
+the two-level text hierarchies the decrease is moderate (ArXiv
+0.81 $\rightarrow$ 0.58, WOS 0.84 $\rightarrow$ 0.65).  On FunCat and
+GO the drop is much larger and \emph{not} monotonic:
+\texttt{cellcycle\_FUN} goes from 0.42 at the first level to 0.09 at the
+fifth and back to 0.24 at the sixth, and \texttt{cellcycle\_GO} from 0.67 at
+its first evaluated level to zero at the two deepest ones, which hold only a
+handful of labels each.  Deep, sparsely populated
+levels are therefore both the hardest and the noisiest regime, and the
+one where bottom-up reconciliation changes the most predictions.
+
+\textbf{Depth-level logit offsets (\texttt{DepthCal}).}
+Figure~\ref{fig:perlevel} suggests that a single global decision threshold
+$t$ is ill-suited to deep classes, whose base rates and predicted
+probabilities are lower than those of their ancestors, while per-node Platt
+calibration (Section~\ref{sec:calib}) fits $2C$ parameters and needs positives for rare
+leaves. An intermediate option is to fit $L$ scalar logit offsets
+$\boldsymbol{\delta} = (\delta_1, \ldots, \delta_L)$---one per populated
+hierarchy level $\ell$, estimated by coordinate search on the validation
+split---and apply them before bottom-up reconciliation:
+\begin{equation}
+p_i^{\text{depth-rec}} = \max_{j:\, R_{ij}=1}
+\sigma\bigl(\text{logit}(p_j) + \delta_{\ell_j}\bigr).
+\label{eq:depth_cal}
+\end{equation}
+Eq.~\eqref{eq:depth_cal} has $L$ parameters ($L{=}6$ on FunCat, up to 11 on
+GO, and 8 on EUR-Lex) and, because reconciliation is applied afterwards, has
+zero hierarchy violations for any $\boldsymbol{\delta}$. It is equivalent to
+a per-level decision threshold and is not a calibration method in the usual
+sense: we do not measure calibration error.
+
+In the paired evaluation (applied to the blended scores, 3 seeds), the
+offsets raise global test Micro-F1 by $+0.0013$ on average (higher on 16 of
+27 datasets, $p = 0.028$), mostly on FunCat ($+0.0029$, 8/10); the change is
+$+0.0001$ on GO and $-0.0004$ on text. Micro-AUPRC is unaffected on average
+($+0.0004$; higher on 13 datasets, lower on 14). The offsets do not help the
+deep levels they were meant for: F1 restricted to the deepest third of the
+hierarchy (depth $\ge \lceil 0.65\,L \rceil$) is lower with the offsets on
+21 of 27 datasets, including all 10 FunCat datasets (mean $0.153 \to 0.146$)
+and all 9 GO datasets ($0.074 \to 0.065$), and marginally higher on three of
+the four cross-domain datasets. The offsets are fitted to global
+validation F1, which is dominated by the frequent shallow classes, and the
+gain there is paid for at depth. When validation F1 decides whether to apply
+them (it does in 74 of 81 runs), the blend with offsets is above the
+baseline in global Micro-F1 on 24 of 27 datasets ($+0.0028$ on average,
+$p = 5.5 \times 10^{-6}$), of which about half is due to the blend alone
+($+0.0015$, 22/27). An earlier single-seed run with a shorter training
+schedule had shown deep-level gains; they do not hold under the paired
+three-seed protocol.
+
+\subsection{Factorial Decomposition and Structural Predictors of Constraint Gain}
+\label{sec:ablation}
+
+To answer Research Questions Q1 and Q3 across all 27 datasets, we evaluate the
+full $3 \times 2$ factorial crossing of training objectives (BCE, Hinge, and
+MCLoss) and inference modes (raw vs.\ reconciled). Table~\ref{tab:ablation}
+details the Micro-F1 gain of inference-time reconciliation on unconstrained BCE
+models across representative text, FunCat, and cross-domain datasets, while
+Table~\ref{tab:decomp_family} and Figure~\ref{fig:decomp_27} summarize the
+complete $3 \times 2$ decomposition across all four benchmark families (27
+datasets, 3 seeds per cell) for both Micro-AUPRC and Micro-F1.
+
+\begin{table*}[htbp]
+\centering
+\caption{R-matrix inference reconciliation ablation on representative
+benchmarks (BCE-trained models, mean of 3 seeds, validation-selected
+threshold): Micro-F1 with (\textbf{R=on}) and without (\textbf{R=off})
+bottom-up reconciliation. $\Delta = \text{R=on} - \text{R=off}$.}
+\label{tab:ablation}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Dataset} & \textbf{R=on} & \textbf{R=off} & $\Delta$ \\
+\midrule
+ArXiv   & 0.7234 & 0.7224 & $+$0.0010 \\
+WOS     & 0.7462 & 0.7423 & $+$0.0039 \\
+AAPD    & 0.8232 & 0.8229 & $+$0.0003 \\
+EUR-Lex 57K & 0.7888 & 0.7812 & $+$0.0076 \\
+\midrule
+cellcycle\_FUN$^\ast$ & 0.3013 & 0.2997 & $+$0.0016 \\
+seq\_FUN$^\ast$       & 0.3249 & 0.3234 & $+$0.0015 \\
+enron$^\ast$          & 0.6735 & 0.6718 & $+$0.0017 \\
+imclef07a$^\ast$      & 0.8994 & 0.8991 & $+$0.0003 \\
+imclef07d$^\ast$      & 0.8484 & 0.8481 & $+$0.0003 \\
+diatoms$^\ast$        & 0.7522 & 0.7408 & \textbf{$+$0.0114} \\
+\bottomrule
+\multicolumn{4}{p{0.68\textwidth}}{\small $^\ast$ARFF protocol (Sections~\ref{sec:recipe} and~\ref{sec:others}): BCE-trained MLP, mean of 3 seeds, threshold chosen on validation, evaluated on the identical model weights before and after reconciliation.} \\
+\end{tabular}
+\end{table*}
+
+\begin{table}[htbp]
+\centering
+\caption{Full $3 \times 2$ factorial decomposition across all 27 datasets
+grouped by benchmark family (mean over datasets of 3-seed means under the
+validation-only protocol). Each training objective (BCE, Hinge, MCLoss) is
+evaluated using raw ($\mathbf{P}$) and bottom-up reconciled
+($\mathbf{P}^{\text{rec}}$) predictions.}
+\label{tab:decomp_family}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{2}{c}{\textbf{BCE}} & \multicolumn{2}{c}{\textbf{Hinge}} & \multicolumn{2}{c}{\textbf{MCLoss}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Family ($N$ datasets)} & \textbf{raw} & \textbf{rec} & \textbf{raw} & \textbf{rec} & \textbf{raw} & \textbf{rec} \\
+\midrule
+\multicolumn{7}{l}{\textit{Panel A: Micro-AUPRC}} \\
+FunCat ($N{=}10$)     & 0.2411 & 0.2429 & 0.2417 & 0.2429 & 0.2271 & \textbf{0.2439} \\
+Gene Ontology ($N{=}9$) & 0.4064 & 0.4080 & 0.4067 & 0.4083 & 0.3709 & \textbf{0.4092} \\
+Cross-domain ($N{=}4$) & 0.8531 & \textbf{0.8570} & 0.8521 & 0.8555 & 0.6845 & 0.8530 \\
+Text ($N{=}4$, frozen) & 0.8415 & 0.8450 & 0.8417 & 0.8443 & 0.7746 & \textbf{0.8454} \\
+\midrule
+\multicolumn{7}{l}{\textit{Panel B: Micro-F1 (threshold selected on validation)}} \\
+FunCat ($N{=}10$)     & 0.2947 & 0.2961 & 0.2956 & \textbf{0.2963} & 0.2866 & 0.2958 \\
+Gene Ontology ($N{=}9$) & 0.4346 & 0.4352 & 0.4347 & 0.4357 & 0.4085 & \textbf{0.4375} \\
+Cross-domain ($N{=}4$) & 0.7900 & \textbf{0.7934} & 0.7905 & 0.7924 & 0.6503 & 0.7904 \\
+Text ($N{=}4$, frozen) & 0.7672 & 0.7704 & 0.7675 & 0.7696 & 0.7120 & \textbf{0.7709} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_ablation.pdf}
+\caption{R-matrix mechanism decomposition on three representative benchmarks
+(ArXiv, \texttt{cellcycle\_FUN}, and \texttt{cellcycle\_GO}):
+plain BCE, training-time consistency loss (Eq.~\eqref{eq:hierloss}),
+inference-time reconciliation (Eq.~\eqref{eq:reconcile}), and both. Training with
+the consistency loss alone does not consistently outperform plain BCE, whereas
+inference-time reconciliation drives the gains (mean of 3 seeds, validation-only protocol).}
+\label{fig:decomp}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_decomposition.pdf}
+\caption{Factorial decomposition across all four benchmark families (27
+datasets, 3 seeds each): Micro-AUPRC for BCE, Hinge, and MCLoss before (raw)
+and after (reconciled) bottom-up propagation. MCLoss raw scores drop sharply
+because the max-masked training objective leaves ancestor logits
+undersupervised until reconciliation restores them.}
+\label{fig:decomp_27}
+\end{figure*}
+
+\textbf{Training vs.\ Inference Decomposition (Q1).} Three key findings emerge
+from Tables~\ref{tab:ablation}--\ref{tab:decomp_family} and
+Figures~\ref{fig:decomp}--\ref{fig:decomp_27}:
+\begin{enumerate}
+  \item \textbf{Inference-time reconciliation helps consistently, by a small margin.} For
+    plain BCE-trained models across all 27 datasets, applying bottom-up max
+    reconciliation at inference time improves Micro-AUPRC on \textbf{26 of 27
+    datasets} (median $\Delta = +0.0016$, interquartile range $[+0.0008,
+    +0.0044]$, paired two-sided Wilcoxon signed-rank test $p = 2.1 \times
+    10^{-7}$) and improves Micro-F1 on \textbf{25 of 27 datasets} (median
+    $\Delta = +0.0003$, IQR $[+0.0001, +0.0017]$, $p = 1.3 \times 10^{-6}$).
+  \item \textbf{Training-time consistency penalties do not drive the gain.}
+    Adding the hierarchical hinge penalty without reconciliation
+    ($\text{Hinge}_{\text{raw}}$ vs.\ $\text{BCE}_{\text{raw}}$) yields a near-zero
+    median difference across all 27 datasets (Table~\ref{tab:decomp_family}),
+    and once reconciliation is applied at inference time, $\text{BCE}_{\text{rec}}$,
+    $\text{Hinge}_{\text{rec}}$, and $\text{MCLoss}_{\text{rec}}$ converge to
+    virtually identical performance across all four families (e.g., $0.2429$,
+    $0.2429$, and $0.2439$ AUPRC on FunCat; $0.4080$, $0.4083$, and $0.4092$ on
+    Gene Ontology).
+  \item \textbf{Pre-reconciliation collapse under MCLoss.} Evaluating MCLoss on
+    raw outputs ($\text{MCLoss}_{\text{raw}}$) reveals a severe degradation
+    prior to reconciliation ($-0.0168$ AUPRC on FunCat, $-0.0383$ on GO, and
+    $-0.0708$ on Text relative to $\text{MCLoss}_{\text{rec}}$). As analyzed in
+    Eq.~\eqref{eq:mcloss}, when an ancestor and descendant are co-positive and
+    the descendant already scores higher, the max operator masks the ancestor's
+    direct gradient, leaving internal nodes under-trained and wholly dependent
+    on inference-time reconciliation.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_structure.pdf}
+\caption{Structural predictors of reconciliation gain ($\Delta$ Micro-AUPRC from
+$\text{BCE}_{\text{raw}}$ to $\text{BCE}_{\text{rec}}$ across all 27 datasets).
+\textbf{Left:} Static fraction of positive annotations located on internal
+nodes shows no correlation with constraint gain (Spearman $\rho = -0.07$,
+$p = 0.721$). \textbf{Right:} Average score raise per evaluated node induced by
+bottom-up propagation correlates moderately with the AUPRC gain (Spearman
+$\rho = 0.49$, $p = 0.009$).}
+\label{fig:structure}
+\end{figure*}
+
+\textbf{Structural Predictors of Constraint Gain (Q3).} Why does reconciliation
+produce large gains on some benchmarks---such as \texttt{diatoms} ($+0.0114$
+F1, $+0.0110$ AUPRC) and \texttt{EUR-Lex 57K} ($+0.0076$ F1, $+0.0083$
+AUPRC)---while having a modest $+0.0003$ to $+0.0017$ effect on others? A
+natural hypothesis is that datasets with a larger share of positive annotations
+on internal (non-leaf) nodes benefit more, because reconciliation can only
+modify internal node scores. Figure~\ref{fig:structure} (left) refutes this
+static hypothesis: across the 27 datasets, the Spearman rank correlation
+between the fraction of positive labels on internal nodes and $\Delta$ AUPRC is
+$\rho = -0.07$ ($p = 0.721$). In FunCat and Gene Ontology, about 75\% and
+89\% of positive annotations reside on internal nodes, yet the gain is small;
+a possible explanation, which we did not test, is that frequent ancestors are
+already scored high by the unconstrained MLP. Instead,
+Figure~\ref{fig:structure} (right) shows that the reconciliation gain
+follows the \textbf{average score raise per evaluated node},
+$\frac{1}{N \cdot C} \sum_{b,i} (p_{b,i}^{\text{rec}} - p_{b,i})$, which
+captures how frequently and strongly specific descendant detections correct
+under-confident ancestors ($\rho = 0.49$, $p = 0.009$). We conjecture that
+this happens when fine-grained classes are easier to recognize from the input
+than their broader, more heterogeneous parents, as may be the case in
+\texttt{diatoms} and \texttt{EUR-Lex 57K}; the experiments here do not test
+this explanation.
+
+\subsection{Frozen ESM-2 Features: Sensitivity to Homology Between Splits}
+\label{sec:esm2_homology}
+
+\paragraph{Scope.} This subsection is a separate experiment on the
+\texttt{seq\_FUN} and \texttt{seq\_GO} datasets, in which the input features
+are the mean-pooled outputs of a frozen ESM-2 encoder
+(\texttt{esm2\_t33\_650M\_UR50D}, 1,281 dimensions with a missing-sequence
+flag) computed from the yeast protein sequences, instead of the benchmark's
+tabular features used everywhere else in this paper.  Its numbers are
+therefore not comparable with the published C-HMCNN and HMCN-F results, nor
+with Tables~\ref{tab:funcat} and~\ref{tab:go_sota}; they compare methods under the
+same ESM-2 features.  The protocol is unchanged: training on the training
+split only, epoch and threshold chosen on validation, refit on training +
+validation, test used once, 3 seeds.  C-HMCNN is trained with MCLoss and our
+model and HMCN-F with BCE, all with the reconciled output.
+
+\paragraph{Question.} The benchmark splits are not built by homology, and the
+yeast proteome contains many paralogs.  A protein language model embeds
+sequence similarity, so part of the gain over tabular features could come
+from paralogs placed in both the training and test splits.  We therefore
+measure, for each test protein, the maximum sequence identity to any training
+or validation protein (local alignment, BLOSUM62, identity over the shorter
+sequence; computed with Biopython after a 3-mer prefilter, so the identity is
+a lower bound), and report the test AUPRC by identity bin.
+
+\paragraph{Result.} Of the mapped test proteins, 74.7\% (\texttt{seq\_FUN})
+and 74.8\% (\texttt{seq\_GO}) have less than 30\% identity to the training
+data, and about 17\% have a training homolog above 50\% identity
+(Table~\ref{tab:esm2_homology}).  The AUPRC rises strongly with identity, from
+0.470 below 30\% to 0.884 above 70\% for our model on \texttt{seq\_FUN}, so
+close homologs inflate the aggregate figures.  The gain of ESM-2 over the
+tabular features does not depend on them: below 30\% identity the ESM-2
+model still reaches 0.470 against 0.227 on \texttt{seq\_FUN} and 0.560 against
+0.390 on \texttt{seq\_GO}.  The ordering of the methods is the same in every
+bin of the table: HMCN-F is above our model by about 0.02 below 30\%
+identity (0.488 vs.\ 0.470 on \texttt{seq\_FUN}, 0.578 vs.\ 0.560 on
+\texttt{seq\_GO}), and our model is above or equal to C-HMCNN.  The
+proteins with no mapped sequence (about 5\%) are the exception: with the
+ESM-2 features they score below the tabular features (0.119 vs.\ 0.302 on
+\texttt{seq\_FUN}), as their input carries no sequence information.
+
+\paragraph{Limits.} The bins hold different proteins, so part of the
+difference between bins may reflect the labels of the proteins in them and not
+only homology.  The bins above 30\% have about 100 proteins, and their
+standard deviations over seeds (up to 0.018) are of the order of the
+differences between our model and C-HMCNN, so only the bin below 30\%
+supports a comparison between these two.  The test has not been repeated on a
+split built by clustering the proteins by identity; it only shows how the
+result depends on the identity to the training data.
+
+\begin{table*}[htbp]
+\centering
+\caption{Test AUPRC (micro, reconciled) with frozen ESM-2 features, by the
+maximum identity of each test protein to the training and validation
+proteins, mean $\pm$ std over 3 seeds.  \textbf{Tabular}: our model on the
+benchmark's tabular features (no ESM-2).  Identity is a lower bound
+(Biopython).  ``no ORF'': proteins without a mapped sequence.}
+\label{tab:esm2_homology}
+\small
+\begin{tabular}{lrrcccc}
+\toprule
+\textbf{Identity bin} & \textbf{Proteins} & \textbf{Share} & \textbf{Tabular} &
+\textbf{Ours} & \textbf{C-HMCNN} & \textbf{HMCN-F} \\
+\midrule\multicolumn{7}{l}{\textit{seq\_FUN}} \\
+$<30\%$ & 951 & 74.7\% & 0.227 $\pm$ 0.008 & 0.470 $\pm$ 0.003 & 0.466 $\pm$ 0.004 & 0.488 $\pm$ 0.001 \\
+30--50\% & 99 & 7.8\% & 0.390 $\pm$ 0.008 & 0.690 $\pm$ 0.013 & 0.687 $\pm$ 0.008 & 0.704 $\pm$ 0.006 \\
+50--70\% & 91 & 7.1\% & 0.355 $\pm$ 0.015 & 0.688 $\pm$ 0.011 & 0.688 $\pm$ 0.011 & 0.706 $\pm$ 0.005 \\
+$\geq 70\%$ & 132 & 10.4\% & 0.701 $\pm$ 0.053 & 0.884 $\pm$ 0.005 & 0.878 $\pm$ 0.004 & 0.886 $\pm$ 0.004 \\
+no ORF & 66 & -- & 0.302 $\pm$ 0.008 & 0.119 $\pm$ 0.001 & 0.116 $\pm$ 0.001 & 0.121 $\pm$ 0.001 \\
+all & 1339 & -- & 0.288 & 0.528 & 0.524 & 0.543 \\
+\midrule\multicolumn{7}{l}{\textit{seq\_GO}} \\
+$<30\%$ & 949 & 74.8\% & 0.390 $\pm$ 0.008 & 0.560 $\pm$ 0.004 & 0.557 $\pm$ 0.002 & 0.578 $\pm$ 0.000 \\
+30--50\% & 100 & 7.9\% & 0.492 $\pm$ 0.009 & 0.688 $\pm$ 0.014 & 0.676 $\pm$ 0.014 & 0.702 $\pm$ 0.001 \\
+50--70\% & 91 & 7.2\% & 0.407 $\pm$ 0.012 & 0.654 $\pm$ 0.018 & 0.644 $\pm$ 0.015 & 0.688 $\pm$ 0.001 \\
+$\geq 70\%$ & 129 & 10.2\% & 0.794 $\pm$ 0.023 & 0.873 $\pm$ 0.013 & 0.868 $\pm$ 0.011 & 0.895 $\pm$ 0.001 \\
+no ORF & 63 & -- & 0.462 $\pm$ 0.007 & 0.334 $\pm$ 0.002 & 0.333 $\pm$ 0.003 & 0.340 $\pm$ 0.001 \\
+all & 1332 & -- & 0.442 & 0.597 & 0.594 & 0.615 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Ablation: Platt Calibration on FunCat}
+\label{sec:calib}
+
+We fitted Platt scaling (per-node logistic regression) on the validation
+scores of the GBDT trained without the validation split and applied it to the
+test scores of that same model.  On average over the 8 FunCat datasets with
+published baselines, its raw Micro-AUPRC rises from 0.202 to 0.212.  Platt
+scaling is monotonic per node, so it cannot change the ranking within a
+class; the change comes from putting the per-node scores on a common scale
+before they are pooled.  The calibrated model nevertheless stays below the
+GBDT refit on training + validation (0.219 raw, 0.226 reconciled;
+Table~\ref{tab:funcat}), to which Platt scaling was not applied because no
+held-out scores remain after the refit; we therefore report the refit model
+and do not claim a calibration result for it.
+
+% ═══════════════════════════════════════════════════════════════════════
+\section{Discussion}
+\label{sec:discussion}
+% ═══════════════════════════════════════════════════════════════════════
+
+\subsection{Where Hierarchical Constraints Excel---and Where They Do Not}
+
+Our 27-dataset evaluation reveals a nuanced picture of how taxonomic
+constraints interact with learned representations:
+\begin{enumerate}
+  \item \textbf{Inference-time reconciliation vs.\ training-time losses.}
+    Across all four domain families, the benefit of the R-matrix constraint
+    arises almost entirely at inference time via bottom-up max propagation
+    (Eq.~\eqref{eq:reconcile}), rather than from training-time consistency
+    penalties (Eq.~\eqref{eq:hierloss}) or max-constraint loss
+    (Eq.~\eqref{eq:mcloss}). When a base classifier detects a specific leaf or
+    mid-level concept with higher confidence than its broader ancestor,
+    bottom-up reconciliation corrects the ancestor score and guarantees zero
+    hierarchy violations, improving Micro-AUPRC on 26/27 datasets ($p = 2.1
+    \times 10^{-7}$).
+  \item \textbf{When the gain is large vs.\ modest.} Reconciliation provides
+    its largest gains on hierarchies where specific descendant classes have
+    distinctive input signals while parent categories are heterogeneous---such
+    as \texttt{diatoms} ($+0.0114$ F1, $+0.0110$ AUPRC) and \texttt{EUR-Lex
+    57K} ($+0.0076$ F1, $+0.0083$ AUPRC). On FunCat and Gene Ontology, where
+    ancestor classes already have high base prevalence, unconstrained MLPs
+    predict relatively high parent probabilities on their own, so
+    reconciliation yields a smaller but still positive gain ($+0.0015$ to
+    $+0.0016$ F1 on FunCat, Table~\ref{tab:ablation}; $+0.0016$ mean AUPRC on
+    GO, Table~\ref{tab:decomp_family}). As shown in Figure~\ref{fig:structure},
+    the gain tracks the average score raise per node ($\rho = 0.49$,
+    $p = 0.009$), a quantity measured on the trained model, and not the static
+    internal-node label density ($\rho = -0.07$).
+  \item \textbf{Scalability to large DAGs.} While the dense $C \times C$
+    R-matrix requires $O(C^2)$ storage and $O(B \cdot C^2)$ batch intermediates,
+    our sparse \texttt{BlockDiagonalR} formulation (Section~\ref{sec:sparse})
+    reduces structural memory to $O(C{+}E)$ and batch propagation to $O(B \cdot
+    E)$ per propagation pass with zero hierarchy violations. On the 9 Gene
+    Ontology DAGs (up to 4,134 nodes / 4,130 evaluated and 5,839 edges),
+    sparse R is within 0.002--0.004 AUPRC of C-HMCNN and HMCN-F (0.418
+    vs.\ 0.420 and 0.422 on the 8 benchmarked datasets) while running at
+    batch sizes where dense R exhausts GPU memory.
+  \item \textbf{Ontology embeddings do not help a reconciled classifier.}
+    Surj~\cite{www2022ontology} reported 5.5--29\% AUPRC improvements over
+    C-HMCNN (up to 31\% over the stronger baseline) using graph-autoencoder label embeddings, but
+    released no code. Our reimplementation on C-HMCNN's own pipeline
+    does not reproduce those gains (Section~\ref{sec:surj}). The embeddings
+    themselves have a defect: link reconstruction aligns every child with
+    its parent, and by Eq.~\eqref{eq:parseval_bound} this aligns siblings
+    with each other (median cosine up to 0.9995). \texttt{SR-GAE} removes the
+    defect, yet in the paired evaluation of Section~\ref{sec:sr_gae}
+    validation gives the repaired prototypes zero weight in 78 of 81 runs
+    and random prototypes do at least as well. The gain that remains
+    ($+0.0022$ Micro-AUPRC, 25/27 datasets) comes from $k$-NN retrieval in a
+    contrastive embedding and is of the order of the seed variance. Per-depth
+    offsets raise global Micro-F1 slightly and lower F1 on the deepest
+    levels of FunCat and GO (Section~\ref{sec:perlevel}).
+\end{enumerate}
+
+\subsection{Practical Guidance for Knowledge-Constrained HMC}
+
+Based on our empirical findings across 27 benchmarks, we offer four
+recommendations for practitioners designing knowledge-based HMC systems:
+\begin{enumerate}
+  \item \textbf{Default to unconstrained BCE training + inference-time
+    reconciliation.} Plain BCE combined with bottom-up max reconciliation
+    is within 0.002 AUPRC of Hinge and MCLoss on reconciled metrics in every
+    family, without the drop in raw internal-node scores observed under MCLoss.
+    On FunCat and Gene Ontology MCLoss with reconciliation remains the best
+    arm by 0.001--0.002, in the direction of the C-HMCNN ablation.
+  \item \textbf{Never deploy MCLoss without inference-time reconciliation.}
+    Because MCLoss masks positive gradients on ancestors whenever a positive
+    descendant scores higher, raw MCLoss outputs suffer severe degradation on
+    internal nodes (Table~\ref{tab:decomp_family}); reconciliation is mandatory
+    at prediction time.
+  \item \textbf{Use edge-indexed sparse propagation (\texttt{BlockDiagonalR})
+    on large hierarchies.} On a 12~GB GPU the dense float64 operator runs out
+    of memory during training at batch 64 with $C = 4{,}134$
+    (Table~\ref{tab:sparse_mem}). Sparse bottom-up propagation over
+    child$\rightarrow$parent edges is mathematically equivalent to the dense
+    ancestor closure but eliminates the $O(B \cdot C^2)$ memory wall on large
+    ontologies such as GO and EUR-Lex.
+  \item \textbf{Treat ontology embeddings and per-level thresholds as
+    optional.} Per-class logistic calibrators need $2C$ parameters and
+    held-out scores (Section~\ref{sec:calib}). Per-depth offsets are cheaper and keep
+    zero violations, but they trade deep-level F1 for global F1. A standard
+    graph autoencoder should not be used as a cosine classifier on a tree or
+    DAG, since its sibling embeddings are nearly parallel; repairing the
+    geometry fixes that head but, in our experiments, adds nothing to an MLP
+    with reconciliation. If a small extra gain is worth the cost, $k$-NN
+    retrieval in a contrastive embedding is the component that provides it.
+\end{enumerate}
+
+\subsection{Limitations and Threats to Validity}
+
+We structure the limitations of our study around four standard validity
+dimensions:
+\begin{itemize}
+  \item \textbf{Internal validity.} All models, ablations, and threshold sweeps
+    follow a strict validation-only protocol in which test sets are evaluated
+    exactly once. On FunCat and GO, we follow the established C-HMCNN protocol
+    (early stopping on validation AUPRC followed by refitting on
+    train$+$validation for the selected epoch count). While refitting increases
+    training sample size, we apply the identical protocol across all compared
+    objectives (BCE, Hinge, MCLoss, and GAE) and fixed seeds (0, 42, 123).
+    Three choices deserve caution: the stopping epoch is selected on the
+    reconciled validation scores, so raw arms are evaluated at an epoch chosen
+    for the reconciled arm; the EUR-Lex runs reach the epoch budget; and the
+    objective we quote against C-HMCNN differs by family (MCLoss on FunCat and
+    GO, BCE on cross-domain data), so we report both objectives wherever a
+    published baseline is compared.
+  \item \textbf{External validity.} Our benchmark suite covers 27 primary
+    datasets across four families (scientific/legal text, yeast functional
+    genomics in FunCat and GO, microscopy, email, and medical imaging), plus an
+    open-route structural diagnostic on RCV1-V2 (LYRL2004 stemmed tokens).
+    However, raw Reuters prose for RCV1-V2 requires a restricted NIST license,
+    and our biological experiments rely on pre-extracted tabular and expression
+    features rather than end-to-end raw protein sequence encoders (such as
+    ESM-2).  The one experiment with frozen ESM-2 features
+    (Section~\ref{sec:esm2_homology}) is limited to \texttt{seq\_FUN} and
+    \texttt{seq\_GO}, and its splits are those of the benchmark, which are not
+    built by sequence homology.
+  \item \textbf{Construct validity.} Following community standards, we report
+    Micro-F1 as the primary metric for text classification and Micro-AUPRC for
+    tabular/genomic HMC. Both micro-averaged metrics weight classes by
+    instance prevalence; rare leaf classes contribute less to the aggregate
+    score than frequent internal classes, which we mitigate by analyzing
+    per-level performance in Section~\ref{sec:perlevel}. Additionally, because
+    the original Surj codebase was never released, our reproducibility audit
+    evaluates a faithful reimplementation from the published equations and
+    hyperparameters rather than the authors' original binary.
+  \item \textbf{Statistical conclusion validity.} Multi-dataset comparisons on
+    FunCat ($N{=}8$ datasets with published baselines, $N{=}10$ total) and GO
+    ($N{=}8$ with baselines, $N{=}9$ total) have bounded statistical power under
+    non-parametric Friedman--Nemenyi tests (critical difference $\text{CD} =
+    2.16$ at $\alpha = 0.05$). Conversely, our primary decomposition test pools
+    all $N{=}27$ datasets, providing high statistical power for the paired
+    Wilcoxon signed-rank test ($p = 2.1 \times 10^{-7}$ for AUPRC and
+    $p = 1.3 \times 10^{-6}$ for Micro-F1). Because datasets within a family
+    share preprocessing and label structure, the 27 units are not independent;
+    the pooled $p$-values should therefore be read as descriptive evidence
+    across a broad suite rather than as independent-sample inference, and the
+    per-family means are reported alongside them. The $p$-values in this paper
+    are not corrected for multiple comparisons, and each cell averages only
+    three seeds; the secondary tests with $p$ near $0.03$--$0.05$ would not
+    survive a correction, whereas the main raw-versus-reconciled and
+    blend-versus-baseline tests ($p \le 2 \times 10^{-5}$) would.
+\end{itemize}
+
+% ═══════════════════════════════════════════════════════════════════════
+\section{Conclusion}
+% ═══════════════════════════════════════════════════════════════════════
+
+We presented an empirical study of the R-matrix constraint for hierarchical
+multi-label classification across 27 datasets spanning four domain
+families. Our principal conclusions are:
+\begin{itemize}
+  \item \textbf{Inference-time reconciliation drives the constraint gain (Q1):}
+    A $3 \times 2$ factorial evaluation of BCE, Hinge, and MCLoss with and
+    without inference-time reconciliation demonstrates that bottom-up
+    reconciliation improves Micro-AUPRC on 26/27 datasets ($p = 2.1\times
+    10^{-7}$) and Micro-F1 on 25/27 datasets ($p = 1.3\times 10^{-6}$), whereas
+    training-time consistency losses alone do not improve over plain BCE and
+    cause pre-reconciliation score collapse under MCLoss.
+  \item \textbf{Exact $O(C{+}E)$ scaling to large DAGs (Q2):} Our sparse
+    R-matrix formulation (\texttt{BlockDiagonalR}) enforces the exact
+    ancestor-closure constraint over graph edges with $>1{,}400\times$ less
+    structural memory than the dense $O(C^2)$ R-matrix. With it, a plain MLP
+    is within 0.002 AUPRC of C-HMCNN on Gene Ontology (0.418 vs.\ 0.420) and
+    within 0.003 on FunCat (0.261 vs.\ 0.264), and is above C-HMCNN on
+    cross-domain benchmarks (0.857 vs.\ 0.849 AUPRC); a fine-tuned SPECTER2
+    (globalE2E) reaches $0.8704 \pm 0.0040$ Micro-F1 on Web of Science,
+    against $0.8691 \pm 0.0023$ for our 3-seed reimplementation of HPT.
+  \item \textbf{No static structural predictor of constraint utility (Q3):}
+    The gain is uncorrelated with internal-node label density ($\rho =
+    -0.07$, $p = 0.721$) and follows the average score raise that
+    reconciliation produces on internal nodes ($\rho = 0.49$, $p = 0.009$),
+    which is known only after training.
+  \item \textbf{Ontology embeddings, contrastive retrieval, and per-depth
+    offsets (Q4):} Our audit of Surj~\cite{www2022ontology} does not
+    reproduce its reported figures, and standard ontology GAEs place sibling
+    classes on nearly parallel directions (median cosine up to 0.9995).
+    \texttt{SR-GAE} reduces the median sibling cosine to $\le 0.038$, but a
+    paired three-seed evaluation with a random-prototype control shows that
+    the repaired prototypes do not improve the reconciled classifier. The
+    blend with contrastive $k$-NN retrieval gains $+0.0022$ Micro-AUPRC on
+    average (25/27 datasets), with or without ontology prototypes, and
+    per-depth offsets raise global Micro-F1 by about $0.001$ while lowering
+    F1 on the deepest levels of FunCat and GO.
+\end{itemize}
+
+Future work will examine whether contrastive retrieval gives larger gains
+with end-to-end encoders (such as ESM-2 for protein sequences), whether
+textual node definitions make ontology prototypes informative where graph
+structure alone is not, and differentiable tree ensembles with in-training
+reconciliation.
+Source code and experiment manifests for \texttt{hmc-torch} are publicly
+available on GitHub (\url{https://github.com/Sette/hmc-torch}) and PyPI
+(\url{https://pypi.org/project/hmc-torch/}).
+
+% ═══════════════════════════════════════════════════════════════════════
+% Bibliography
+% ═══════════════════════════════════════════════════════════════════════
+
+% ═══════════════════════════════════════════════════════════════════════
+% Declarations (Elsevier)
+% ═══════════════════════════════════════════════════════════════════════
+
