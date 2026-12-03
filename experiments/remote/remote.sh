@@ -14,7 +14,7 @@ case "${1:-}" in
   bootstrap) "${SSH[@]}" "bash $RDIR/experiments/remote/bootstrap_remote.sh $RDIR" ;;
   run)     shift; N="$1"; shift
            "${SSH[@]}" "HMC_DIR=$RDIR bash $RDIR/experiments/remote/run_remote.sh $N $*" ;;
-  status)  "${SSH[@]}" "cd $RDIR; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader; \
+  status)  "${SSH[@]}" "export PATH=/opt/bin:\$PATH LD_LIBRARY_PATH=/usr/local/nvidia/lib64; cd $RDIR; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader; \
              tail -n ${2:-5} output/remote_*.log | cut -c1-200; ls -la output/protein_lm_methods/*/*/ 2>/dev/null | tail -8" ;;
   pull)    mkdir -p output/remote
            rsync -e "ssh" -av "$HOST:$RDIR/output/protein_lm_methods/" output/remote/protein_lm_methods/
