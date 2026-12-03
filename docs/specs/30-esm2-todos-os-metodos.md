@@ -168,6 +168,14 @@ inspiradas nele e entram com o próprio rótulo.
 7. **IJCNN:** só uma frase em Trabalhos futuros, se houver espaço; o paper está congelado em
    24/01 e no limite de páginas.
 
+## Ordem da fila restante (2026-11-30)
+
+`label_ae@1` (pronto) → label-embeddings `mc` no `seq_GO` (rodando) → **teste de homologia**
+(spec 29) → label-embeddings `bce` no `seq_GO`. O `bce` só roda depois do resultado do teste de
+homologia (ou com `FORCE_BCE=1`); há um marcador provisório em
+`output/protein_lm_methods/label_embeddings/bce/seq_GO.json` que faz a instância já em execução
+pular o `bce` e que deve ser apagado antes de rodá-lo.
+
 ## Saídas esperadas
 
 - `output/protein_lm_methods/**` com JSONs por seed; `output/protocol_esm2/` (adaptador).

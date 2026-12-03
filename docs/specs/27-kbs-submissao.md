@@ -81,8 +81,10 @@ para cumprir o requisito (b) do PPGCC (submissão a periódico). Reúne as pend�
 
 ## Falhas e rollback
 
-- **IJCNN rejeitado em 15/03:** submeter a KBS no mesmo dia; decidir entre IEEE Access (A2) e
-  defesa em agosto/setembro.
+- **IJCNN rejeitado em 15/03:** submeter a KBS no mesmo dia. O prazo-limite de defesa é
+  **04/06/2027** (confirmado em 02/12/2026), então a decisão da KBS (agosto) e a defesa em
+  agosto/setembro ficam fora do prazo: só cabe prorrogação ou outro venue de decisão curta, a
+  decidir antes de 15/03 (ver `plano-defesa-2027.md`, seção 4).
 - **Orientador mantém o título:** registrar no spec 24 e seguir.
 - **Controle C-HMCNN + ESM-2 sem tempo:** manter a seção sem comparação de métodos.
 - Rollback: `git checkout` na KBS; tag `kbs-<data>` antes de submeter.
