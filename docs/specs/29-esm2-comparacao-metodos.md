@@ -308,7 +308,9 @@ do protocolo (nosso 0,5279/0,5971, C-HMCNN 0,5240/0,5938, HMCN-F 0,5432/0,6154 e
   FUN 30 %: 0,458±0,003 / 0,457±0,002 / 0,471±0,004 / 0,256±0,007; FUN 50 %: 0,481±0,015 / 0,477±0,013 /
   0,500±0,011 / 0,259±0,004 (ours / C-HMCNN / HMCN-F / tab). HMCN-F à frente em todos os 6 splits (0,012-0,024
   sobre o nosso); ours vs C-HMCNN dentro de 0,008 em cada split, do tamanho da variação entre splits a 50 % → não ranquear.
-  seq_GO segue com um split por corte.
+  **seq_GO (3 splits, rodados local 2026-12-04):** 30 %: 0,538±0,005 / 0,533±0,004 / 0,553±0,003 / 0,399±0,003;
+  50 %: 0,553±0,007 / 0,546±0,007 / 0,569±0,008 / 0,406±0,002. HMCN-F à frente nos 6 splits (0,013-0,018 sobre
+  o nosso); nosso > C-HMCNN nos 6 splits (0,002-0,009), ~1 dp: sinal consistente, sem afirmar ranking.
 - No paper: `docs/hmc-paper/main.tex`, subseção `sec:esm2_homology` + `tables/esm2_homology.tex`
   (não commitado; repositório próprio).
 - O `bce` do `seq_GO` foi liberado depois da Fase A (unit `esm2-bce`, 2026-12-01).
@@ -328,7 +330,7 @@ do protocolo (nosso 0,5279/0,5971, C-HMCNN 0,5240/0,5938, HMCN-F 0,5432/0,6154 e
 - [ ] Números da tabela vêm do JSON via script, não digitados.
 - [ ] Nenhuma frase "SOTA" nem "supera" sem diferença > 1 desvio-padrão.
 - [ ] Linhas sem ORF e ORFs repetidos declarados.
-- [ ] Teste de homologia (fases A e B) feito e reportado, seja qual for o resultado. Fase A feita e no paper (2026-12-01); Fase B feita e no paper/tese (2026-12-04), com 3 splits em seq_FUN e 1 em seq_GO.
+- [ ] Teste de homologia (fases A e B) feito e reportado, seja qual for o resultado. Fase A feita e no paper (2026-12-01); Fase B feita e no paper/tese (2026-12-04), com 3 splits em seq_FUN e em seq_GO.
 
 ## Riscos
 
