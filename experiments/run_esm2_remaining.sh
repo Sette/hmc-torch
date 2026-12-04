@@ -8,7 +8,7 @@ set -u
 cd "$(dirname "$0")/.."
 export PYTHONPATH=src
 LOG=output/protein_lm_remaining.log
-HOMOLOGY_DONE=output/homology/summary.json
+HOMOLOGY_DONE=output/homology/phaseA_summary.json
 step() {
   echo "=== $(date '+%F %T') $*" >> "$LOG"
   "$@" >> "$LOG" 2>&1 || echo "!!! failed: $*" >> "$LOG"
