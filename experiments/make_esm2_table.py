@@ -52,6 +52,12 @@ def paired_depth(obj, ds):
     return [r["sr_gae_mlcl"]["depth_rec"]["auprc"] for r in doc["runs"]] if doc else []
 
 
+def hmcnf_arm(ds, key, sub="rec"):
+    """Per-seed AUPRC of one arm of the HMCN-F trunk run (``run_hmcnf_sr_gae.py``)."""
+    doc = load(f"protein_lm_methods/hmcnf_sr_gae/{ds}.json")
+    return [r[key][sub]["auprc"] for r in doc["runs"]] if doc else []
+
+
 def rows():
     """(section, label, {ds: (raw_values, rec_values)})"""
     out = []
@@ -71,6 +77,11 @@ def rows():
         add("Our global MLP", f"H-MLCL+H-KNN, random prototypes ({name})", lambda ds, o=obj: ([], paired(o, ds, "random_proto_mlcl")))
     for obj, name in (("bce", "BCE"), ("mc", "MCLoss")):
         add("Our global MLP", f"H-MLCL+H-KNN + DepthCal ({name})", lambda ds, o=obj: ([], paired_depth(o, ds)))
+    for lab, key, sub in (("H-MLCL+H-KNN, SR-GAE prototypes", "sr_gae_mlcl", "rec"),
+                          ("H-MLCL+H-KNN, random prototypes", "random_proto_mlcl", "rec"),
+                          ("H-MLCL+H-KNN + DepthCal", "sr_gae_mlcl", "depth_rec")):
+        add("Null or negative results", f"HMCN-F trunk: {lab}",
+            lambda ds, k=key, u=sub: ([], hmcnf_arm(ds, k, u)))
     heads = {"free": "free label embeddings", "graph": "GCN label embeddings", "gae": "GAE label embeddings",
              "gae+free": "GAE + free", "text": "go.obo text", "text+graph": "go.obo text + GCN"}
     for obj, name in (("bce", "BCE"), ("mc", "MCLoss")):
