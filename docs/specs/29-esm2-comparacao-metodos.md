@@ -297,8 +297,13 @@ do protocolo (nosso 0,5279/0,5971, C-HMCNN 0,5240/0,5938, HMCN-F 0,5432/0,6154 e
 - Limites: faixas têm proteínas diferentes (rótulos distintos), faixas > 30 % têm ~100 linhas e
   desvios de até 0,018, do tamanho da diferença nosso vs C-HMCNN; só a faixa < 30 % sustenta essa
   comparação.
-- Leitura (regra acima): "AUPRC cai pouco, ordem se mantém" no sentido da Fase A; **a Fase B
-  (split por clusters) segue pendente** e precisa do MMseqs2 (`sudo pacman -S mmseqs2`).
+- Leitura (regra acima): "AUPRC cai pouco, ordem se mantém" no sentido da Fase A.
+- **Fase B (split por clusters, MMseqs2, 3 seeds, 2026-12-03):** residual de teste com homólogo >= 30 %:
+  0,0 % (corte 30 %) e 13,7 %/14,0 % (corte 50 %, FUN/GO), nenhum >= 50 %. AUPRC rec. (ours / C-HMCNN / HMCN-F / tab):
+  FUN 30 %: 0,455 / 0,457 / 0,467 / 0,250; FUN 50 %: 0,484 / 0,482 / 0,499 / 0,263;
+  GO 30 %: 0,544 / 0,538 / 0,557 / 0,399; GO 50 %: 0,558 / 0,552 / 0,576 / 0,409.
+  Queda de 0,06-0,08 vs o split original, ordem preservada, HMCN-F à frente em todos. Um re-split por
+  corte; splits extras (seeds 1 e 2 em seq_FUN) rodando no Kaggle.
 - No paper: `docs/hmc-paper/main.tex`, subseção `sec:esm2_homology` + `tables/esm2_homology.tex`
   (não commitado; repositório próprio).
 - O `bce` do `seq_GO` foi liberado depois da Fase A (unit `esm2-bce`, 2026-12-01).
@@ -318,7 +323,7 @@ do protocolo (nosso 0,5279/0,5971, C-HMCNN 0,5240/0,5938, HMCN-F 0,5432/0,6154 e
 - [ ] Números da tabela vêm do JSON via script, não digitados.
 - [ ] Nenhuma frase "SOTA" nem "supera" sem diferença > 1 desvio-padrão.
 - [ ] Linhas sem ORF e ORFs repetidos declarados.
-- [ ] Teste de homologia (fases A e B) feito e reportado, seja qual for o resultado. Fase A feita e no paper (2026-12-01); Fase B pendente.
+- [ ] Teste de homologia (fases A e B) feito e reportado, seja qual for o resultado. Fase A feita e no paper (2026-12-01); Fase B feita e no paper/tese (2026-12-03), falta só agregar os splits extras do Kaggle.
 
 ## Riscos
 
