@@ -45,14 +45,34 @@ mesmo bloco em cima do HMCN-F.
 
 1. [x] Script `run_hmcnf_sr_gae.py` escrito (reusa `_variant`, `hmcnf_model_fn`, `_fit`).
 2. [x] Teste de fumaça em CPU (2 épocas, `seq_FUN`, 3 seeds): fluxo completo roda e grava o JSON. Os valores com 2 épocas não valem (0,29 contra 0,54 do grid); a paridade só se confere na rodada completa.
-3. [ ] Rodar `seq_FUN` e `seq_GO` na GPU **depois** da fila do spec 30 (rodar junto já derrubou
-   o `bce` por falta de memória).
-4. [ ] Controle de capacidade do MLP no `seq_GO` (acima), na GPU, depois da fila.
-5. [ ] Conferir a paridade com o grid; preencher a tabela abaixo; atualizar o spec 30.
+3. [x] Rodar `seq_FUN` e `seq_GO` na GPU (RTX 3060, 2026-12-03, 20:39-22:02). Tempo medido: `seq_FUN` 1235 s (~7 min por seed), `seq_GO` 3746 s (~21 min por seed).
+4. [x] Controle de capacidade do MLP no `seq_GO` rodado (`output/protein_lm_methods/mlp_size/seq_GO.json`): 3,6 M / 6,4 M / 14,8 M de parâmetros → 0,589 / 0,589 / 0,593 contra 0,6148 do HMCN-F (ver seção abaixo).
+5. [x] Paridade conferida (HMCN-F = grid nas 6 seeds, diferença 0,0000); tabela abaixo preenchida. O spec 30 não cita este experimento; nada a atualizar lá.
 
 ## Resultado
 
-(a preencher)
+AUPRC micro, reconciliado, teste, 3 seeds (0, 42, 123), média ± desvio (ddof = 1). Fonte:
+`output/protein_lm_methods/hmcnf_sr_gae/{seq_FUN,seq_GO}.json`.
+
+| braço | seq_FUN | seq_GO |
+|---|---|---|
+| HMCN-F + rec. (= grid) | 0,5432 ± 0,0012 | 0,6148 ± 0,0003 |
+| + H-MLCL+H-KNN (SR-GAE) | 0,5473 ± 0,0005 | 0,6164 ± 0,0004 |
+| + DepthCal | 0,5473 ± 0,0010 | 0,6154 ± 0,0005 |
+| controle: protótipos aleatórios | 0,5472 ± 0,0011 | 0,6178 ± 0,0006 |
+
+Leitura pelo critério definido antes de rodar:
+- **Blend vs HMCN-F:** +0,0041 (`seq_FUN`) e +0,0016 (`seq_GO`), ambos acima de 1 desvio-padrão; pela
+  letra da regra, o blend "soma", mas o ganho é de apenas 0,002-0,004 AUPRC.
+- **SR-GAE vs aleatório: sem vantagem.** `seq_FUN` empata (0,5473 vs 0,5472); `seq_GO` o aleatório fica
+  **acima** (0,6178 vs 0,6164, diferença de ~2 desvios a favor do controle). Resultado nulo para o SR-GAE.
+- **Causa provável (verificada no JSON):** a validação escolheu `gamma_proto = 0,0` em todas as seeds
+  e nos dois braços (SR-GAE e aleatório), ou seja, o termo dos protótipos recebeu peso zero. O ganho vem
+  só do componente kNN (`beta = 0,15`, `k = 15`, `temp = 0,08` na seed 0). Isso explica por que SR-GAE e
+  aleatório são equivalentes.
+- **DepthCal:** não acrescenta nada ao blend (igual em `seq_FUN`, abaixo em `seq_GO`).
+- **Paridade:** HMCN-F reproduz o grid exatamente nas 6 seeds (ex.: 0,6147 vs 0,6147 em `seq_GO` seed 0).
+- Nenhuma afirmação de SOTA; leitura junto com a regra de redação do spec 29.
 
 ## Controle de capacidade (MLP pequeno no `seq_GO`)
 
