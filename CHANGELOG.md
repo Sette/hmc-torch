@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Sette/hmc-torch/compare/hmc-torch-v0.4.1...hmc-torch-v0.5.0) (2026-12-05)
+
+
+### Features
+
+* **experiments:** ✨ run all project methods on frozen ESM-2 features ([#124](https://github.com/Sette/hmc-torch/issues/124)) ([#127](https://github.com/Sette/hmc-torch/issues/127)) ([693f5b8](https://github.com/Sette/hmc-torch/commit/693f5b83a3001c330fda63c85743eb9b8c5f74a2))
+
 ## [0.4.1](https://github.com/Sette/hmc-torch/compare/hmc-torch-v0.4.0...hmc-torch-v0.4.1) (2026-11-28)
 
 
