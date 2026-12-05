@@ -119,10 +119,20 @@ Implicações para o texto (nada de "supera"/"SOTA"):
   entre os três primeiros.
 - Reconciliar ajuda também o HMCN-F (+0,005 a +0,007): consistente com o argumento do paper de
   que a reconciliação é um pós-processamento barato e geral.
-- **Ressalvas:** o HMCN-F é reimplementação nossa (hidden 384 por nível, β = 0,5, dropout e
-  batch do protocolo), não o código dos autores; o nosso MLP usa hidden 2000 (`seq_FUN`) /
-  9000 (`seq_GO`) e o HMCN-F 384 por nível, então a capacidade difere e o resultado pode
-  refletir a arquitetura multi-nível, não o objetivo; só 2 datasets.
+- **Ressalvas:** o HMCN-F é reimplementação nossa (β = 0,5, dropout e batch do protocolo), não o
+  código dos autores; só 2 datasets. **Capacidade, em parâmetros** (não em unidades por camada):
+
+  | dataset | MLP no protocolo | MLP do melhor grid | HMCN-F do melhor grid |
+  |---|---|---|---|
+  | `seq_FUN` | 7,6 M (hidden 2000) | 2,8 M (hidden 1000) | 5,8 M (384 por nível) |
+  | `seq_GO` | 129,8 M (hidden 9000) | 129,8 M (hidden 9000) | 5,7 M (192 por nível) |
+
+  No `seq_GO` o MLP tem ~23× mais parâmetros que o HMCN-F e ainda perde; o viés, se existe,
+  vai contra o HMCN-F. Mas o grid do MLP **não explorou o lado pequeno** no `seq_GO` (o menor
+  foi hidden 4500, 44,6 M): falta um MLP de tamanho comparável (hidden ~900, ~5 M). No
+  `seq_FUN` o grid é plano (validação 0,486–0,490 de 1000 a 4000 unidades; HMCN-F 0,499–0,504
+  de 192 a 768 por nível), então ali a capacidade não explica a diferença. Controle em
+  [spec 31](31-esm2-tronco-hmcnf.md).
 - O script foi retomado após uma queda de energia (JSONs de `seq_FUN` preservados); a seed
   123 do HMCN-F em `seq_GO` marcou 28.411 s por causa da suspensão da máquina, não do treino
   (~14 min por seed).
@@ -231,6 +241,80 @@ FunCat/GO. Cada método ganha uma linha na tabela só se houver código ou recei
 lr {1e-4; 3e-4}, dropout {0,5; 0,7}; seed 0) para nosso BCE + rec., C-HMCNN e HMCN-F,
 selecionando na validação antes de fixar o resultado de teste. Só então escolher a redação.
 
+## Teste de homologia (parálogos entre os splits) — passo novo, antes do `bce` no `seq_GO`
+
+**Pergunta.** Os splits do benchmark (Vens) não consideram homologia, e a levedura tem muitos
+parálogos. Embeddings de pLM capturam similaridade de sequência, então parte do salto
+0,29 → 0,53 (encoder) pode vir de parálogos espalhados entre treino e teste, e não de
+"entender função". Nenhum trabalho publicado usa ESM-2 nesses datasets (busca de 2026-11-30),
+então um revisor vai perguntar.
+
+**Fase A, diagnóstico (barato).** Para cada proteína do teste, identidade máxima com treino +
+validação (mesmas sequências do mapeamento ORF, `read_proteome`). Reportar a distribuição e o
+AUPRC (rec.) de nosso MLP BCE, C-HMCNN e HMCN-F por faixa de identidade máxima
+(< 30 %, 30–50 %, 50–70 %, > 70 %). Exige guardar os scores de teste por seed (3 seeds × 3
+métodos, ~minutos cada).
+
+**Fase B, split por homologia.** Agrupar as proteínas por identidade (30 % e, como
+sensibilidade, 50 %), repartir **clusters inteiros** em treino/validação/teste com tamanhos
+próximos aos do split original, e refazer os 3 métodos no protocolo de sempre (3 seeds,
+validação escolhe época e limiar, teste uma vez).
+
+**Ferramenta.** MMseqs2 (`mmseqs easy-cluster --min-seq-id`). Não está instalado (nem diamond,
+blast ou cd-hit nesta máquina): instalar com `pacman -S mmseqs2` (exige sudo, do usuário) ou, se
+não der, fallback em Python (pré-filtro por k-mers + alinhamento do Biopython), mais lento.
+
+**Leitura dos resultados (decidida antes de rodar).**
+- AUPRC cai pouco no split por homologia e a ordem entre métodos se mantém → o ganho do encoder
+  não vem de parálogos; dizer isso como controle.
+- AUPRC cai muito → reportar assim: o salto é em parte homologia; a seção ESM-2 passa a afirmar
+  só o resultado do split por homologia e o texto troca "o encoder explica o salto" por
+  "o encoder explora homologia".
+- Em qualquer caso os dois splits entram na tabela, rotulados; o split original continua sendo o
+  do benchmark e o comparável aos números publicados (de features do benchmark).
+
+**Custo e ordem.** ~½ dia de código + ~2–3 h de GPU. Roda **antes** do `bce` no `seq_GO` da
+fila (spec 30): o `bce` só confirma resultado nulo; este teste muda a força da conclusão.
+
+### Resultado da Fase A (2026-12-01)
+
+`experiments/run_homology_check.py` (identidade por Biopython, limite inferior: prefiltro de
+3-mers + alinhamento local BLOSUM62, identidade sobre a menor sequência). Saídas em
+`output/homology/` (`phaseA.md`, `<ds>_bins.json`, `<ds>_identity.json`). Mesmos números gerais
+do protocolo (nosso 0,5279/0,5971, C-HMCNN 0,5240/0,5938, HMCN-F 0,5432/0,6154 em
+`seq_FUN`/`seq_GO`); a coluna `tab` é o nosso MLP BCE nas features tabulares originais.
+
+- Distribuição da identidade máxima com treino+validação (`seq_FUN` / `seq_GO`): < 30 % 74,7 / 74,8 %;
+  30–50 % 7,8 / 7,9 %; 50–70 % 7,1 / 7,2 %; ≥ 70 % 10,4 / 10,2 %; mediana 0,18. ~17 % do teste
+  tem homólogo > 50 %. 4 linhas de teste têm a mesma ORF no treino/validação.
+- AUPRC sobe muito com a identidade (nosso `seq_FUN`: 0,470 → 0,884), então homólogos próximos
+  inflam o agregado.
+- O ganho do encoder não depende deles: em < 30 %, ESM-2 0,470 vs tabular 0,227 (`seq_FUN`) e
+  0,560 vs 0,390 (`seq_GO`).
+- A ordem HMCN-F > nosso ≥ C-HMCNN vale em todas as faixas; HMCN-F fica ~+0,02 acima do nosso em
+  < 30 % (0,488 vs 0,470; 0,578 vs 0,560).
+- Sem ORF (~65 proteínas): ESM-2 abaixo do tabular (0,119 vs 0,302 em `seq_FUN`).
+- Limites: faixas têm proteínas diferentes (rótulos distintos), faixas > 30 % têm ~100 linhas e
+  desvios de até 0,018, do tamanho da diferença nosso vs C-HMCNN; só a faixa < 30 % sustenta essa
+  comparação.
+- Leitura (regra acima): "AUPRC cai pouco, ordem se mantém" no sentido da Fase A.
+- **Fase B (split por clusters, MMseqs2, 3 seeds, 2026-12-03):** residual de teste com homólogo >= 30 %:
+  0,0 % (corte 30 %) e 13,7 %/14,0 % (corte 50 %, FUN/GO), nenhum >= 50 %. AUPRC rec. (ours / C-HMCNN / HMCN-F / tab):
+  FUN 30 %: 0,455 / 0,457 / 0,467 / 0,250; FUN 50 %: 0,484 / 0,482 / 0,499 / 0,263;
+  GO 30 %: 0,544 / 0,538 / 0,557 / 0,399; GO 50 %: 0,558 / 0,552 / 0,576 / 0,409.
+  Queda de 0,06-0,08 vs o split original, ordem preservada, HMCN-F à frente em todos.
+  **Splits extras (seq_FUN, `split_seed` 1 e 2, rodados local 2026-12-03/04), média ± dp dos 3 splits**
+  (`experiments/aggregate_homology_splits.py`, saída em `output/homology/phaseB_splits.md`):
+  FUN 30 %: 0,458±0,003 / 0,457±0,002 / 0,471±0,004 / 0,256±0,007; FUN 50 %: 0,481±0,015 / 0,477±0,013 /
+  0,500±0,011 / 0,259±0,004 (ours / C-HMCNN / HMCN-F / tab). HMCN-F à frente em todos os 6 splits (0,012-0,024
+  sobre o nosso); ours vs C-HMCNN dentro de 0,008 em cada split, do tamanho da variação entre splits a 50 % → não ranquear.
+  **seq_GO (3 splits, rodados local 2026-12-04):** 30 %: 0,538±0,005 / 0,533±0,004 / 0,553±0,003 / 0,399±0,003;
+  50 %: 0,553±0,007 / 0,546±0,007 / 0,569±0,008 / 0,406±0,002. HMCN-F à frente nos 6 splits (0,013-0,018 sobre
+  o nosso); nosso > C-HMCNN nos 6 splits (0,002-0,009), ~1 dp: sinal consistente, sem afirmar ranking.
+- No paper: `docs/hmc-paper/main.tex`, subseção `sec:esm2_homology` + `tables/esm2_homology.tex`
+  (não commitado; repositório próprio).
+- O `bce` do `seq_GO` foi liberado depois da Fase A (unit `esm2-bce`, 2026-12-01).
+
 ## Saídas esperadas
 
 - `output/protein_lm_baselines/{seq_FUN,seq_GO}.json` com runs por seed.
@@ -246,11 +330,13 @@ selecionando na validação antes de fixar o resultado de teste. Só então esco
 - [ ] Números da tabela vêm do JSON via script, não digitados.
 - [ ] Nenhuma frase "SOTA" nem "supera" sem diferença > 1 desvio-padrão.
 - [ ] Linhas sem ORF e ORFs repetidos declarados.
+- [ ] Teste de homologia (fases A e B) feito e reportado, seja qual for o resultado. Fase A feita e no paper (2026-12-01); Fase B feita e no paper/tese (2026-12-04), com 3 splits em seq_FUN e em seq_GO.
 
 ## Riscos
 
 - **Só 2 datasets** (`seq_FUN`, `seq_GO`): a conclusão é de caso, não de família. Dizer.
 - **Vazamento pelo mapeamento ORF:** já auditado (só features); manter a nota.
+- **Parálogos entre splits:** o split do benchmark não é por homologia; ver o teste de homologia acima.
 - **ESM-2 650M** pode ter visto as proteínas da levedura no pré-treino — não há rótulo GO
   nele, mas declare como ameaça à validade.
 - **Comparação injusta com o C-HMCNN** se o grid de HP diferir; mitigado pelo passo de HP igual.

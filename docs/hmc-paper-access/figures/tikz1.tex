@@ -1,0 +1,38 @@
+\documentclass[border=2pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\begin{document}
+\begin{tikzpicture}[
+  scale=0.85, transform shape,
+  node distance=11mm and 12mm,
+  every node/.style={font=\small},
+  nodebox/.style={draw, rounded corners=3pt, thick, align=center, minimum height=8mm, minimum width=20mm, fill=blue!4},
+  root/.style={draw, rounded corners=3pt, thick, align=center, minimum height=8mm, minimum width=18mm, fill=gray!10},
+  arrow/.style={-{Latex[length=2mm]}, thick}
+]
+\node[root] (r) {root};
+\node[nodebox, below left=of r] (arxivcs) {\texttt{cs}\\{\scriptsize ArXiv}};
+\node[nodebox, below right=of r] (woscs) {\texttt{CS}\\{\scriptsize WOS}};
+\node[nodebox, below=of arxivcs] (math) {\texttt{math}\\{\scriptsize ArXiv}};
+\node[nodebox, below left=of arxivcs] (csai) {\texttt{cs.AI}\\{\scriptsize ArXiv}};
+\node[nodebox, below right=of arxivcs] (cslg) {\texttt{cs.LG}\\{\scriptsize ArXiv}};
+\node[nodebox, below=of math] (mathoc) {\texttt{math.OC}\\{\scriptsize ArXiv}};
+\node[nodebox, below=of woscs] (medical) {\texttt{Medical}\\{\scriptsize WOS}};
+\node[nodebox, below right=of woscs] (wosml) {\texttt{ML}\\{\scriptsize WOS}};
+\node[nodebox, below=of medical] (cancer) {\texttt{Cancer}\\{\scriptsize WOS}};
+
+\draw[arrow] (arxivcs) -- (r);
+\draw[arrow] (woscs) -- (r);
+\draw[arrow] (math) -- (r);
+\draw[arrow] (csai) -- (arxivcs);
+\draw[arrow] (cslg) -- (arxivcs);
+\draw[arrow] (mathoc) -- (math);
+\draw[arrow] (medical) -- (r);
+\draw[arrow] (wosml) -- (woscs);
+\draw[arrow] (cancer) -- (medical);
+
+\node[draw, dashed, rounded corners, fit=(r) (arxivcs) (woscs) (math) (csai) (cslg) (mathoc) (medical) (wosml) (cancer), inner sep=5mm,
+      label=above:\textbf{ArXiv/WOS label fragments (child $\rightarrow$ parent)}] {};
+\end{tikzpicture}
+\end{document}
