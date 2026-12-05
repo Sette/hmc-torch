@@ -27,8 +27,8 @@ Hierarchical multi-label classification (HMC) requires predictions to be
 consistent with a class hierarchy: an ancestor must not score lower than its
 descendants. The R-matrix constraint enforces this property with a
 training-time consistency loss and inference-time reconciliation, whose
-separate effects have been measured only on the validation splits of eight
-FunCat datasets. We isolate the two in a controlled
+effects have been separated only on the validation splits of eight FunCat
+datasets. We separate the two in a controlled
 study of three objectives (BCE, hinge, and MCLoss), each scored with and
 without reconciliation, on 27 datasets covering text, FunCat, Gene Ontology,
 and cross-domain benchmarks, with every choice made on validation data.
@@ -75,9 +75,7 @@ ablation we know of, in the C-HMCNN paper~\cite{chmcnn}, compares the two on
 the validation splits of eight FunCat datasets and finds that MCLoss adds to
 the max module on all of them. Beyond that setting, it remains unclear whether
 the constraint helps because of the training loss, because of post-hoc
-reconciliation, or because the underlying backbone is better tuned.
-
-A second obstacle is scalability: dense implementations of the
+reconciliation, or because the underlying backbone is better tuned. A second obstacle is scalability: dense implementations of the
 constraint allocate a $B\times C\times C$ intermediate tensor, which bounds the
 batch size on ontologies with thousands of classes.
 
