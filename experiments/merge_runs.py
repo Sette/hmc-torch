@@ -2,15 +2,15 @@
 """Merge `runs` from a staging protocol directory into the main protocol JSONs.
 
 Usage:
-    python3 docs/specs/merge_runs.py <staging_dir> <dest_dir>
+    python3 experiments/merge_runs.py <staging_dir> <dest_dir>
 
 Examples:
     # consolidate GO bce/mc into output/protocol/<dataset>.json
-    python3 docs/specs/merge_runs.py output/protocol_go_recipe/bce output/protocol
-    python3 docs/specs/merge_runs.py output/protocol_go_recipe/mc  output/protocol
+    python3 experiments/merge_runs.py output/protocol_go_recipe/bce output/protocol
+    python3 experiments/merge_runs.py output/protocol_go_recipe/mc  output/protocol
 
     # merge hinge runs
-    python3 docs/specs/merge_runs.py output/protocol_hinge output/protocol
+    python3 experiments/merge_runs.py output/protocol_hinge output/protocol
 
 Runs are deduplicated by (objective, seed); existing runs are preserved.
 """
