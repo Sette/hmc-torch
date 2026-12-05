@@ -41,6 +41,7 @@ Atualize a tabela ao concluir cada spec.
 | 34 | [IEEE Access: equações largas](34-access-equacoes.md) | P1 | [x] 7 equações quebradas | 33 |
 | 35 | [IEEE Access: resíduos do log](35-access-residuos-log.md) | P2 | [x] restos são da classe `ieeeaccess` (iguais no template) | 34 |
 | 36 | [IEEE Access: cortar páginas](36-access-cortar-paginas.md) | P2 | [ ] decisão do usuário | 35 |
+| 37 | [Avaliação do risco de defesa](37-avaliacao-risco-defesa.md) | P0 | [ ] aguarda orientador e secretaria | 08, 29, 31 |
 
 > **Rota atual:** IJCNN 2027 é a submissão principal (31/01/2027; notificação 15/03/2027).
 > A versão completa da KBS fica **congelada** em `docs/hmc-paper/` e será submetida em março,
