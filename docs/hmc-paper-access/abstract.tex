@@ -1,0 +1,27 @@
+\begin{abstract}
+Hierarchical multi-label classification (HMC) requires predictions that are
+consistent with a class hierarchy: an ancestor must not score lower than its
+descendants. Constraint-based methods such as C-HMCNN combine a training loss
+(MCLoss) with an inference-time max-propagation step; the two have been
+compared only on the validation splits of eight FunCat datasets, and the dense
+ancestor matrix they rely on grows quadratically with the number of classes. We separate the two effects
+with a $3 \times 2$ factorial study---three training objectives (BCE,
+hierarchical hinge, MCLoss) crossed with raw versus reconciled inference---on
+27 benchmarks from four families (scientific and legal text, FunCat, Gene
+Ontology, and cross-domain ARFF data), with epochs and thresholds chosen on
+validation only. Reconciliation at inference improves Micro-AUPRC on 26 of 27
+datasets by a small margin (median $+0.0016$) and guarantees zero hierarchy
+violations at no training cost; training with a consistency loss gives no
+consistent gain over plain BCE, and MCLoss degrades the raw scores of internal
+nodes. To apply the constraint to large DAGs we give an exact edge-indexed
+formulation with $O(C{+}E)$ memory, with which an MLP trained with MCLoss is
+within 0.002 AUPRC of C-HMCNN on Gene Ontology (0.418 vs.\ 0.420; 0.416 with
+BCE) and one trained with BCE is above it on cross-domain data (0.857 vs.\
+0.849). A reimplementation of Surj does not
+reproduce its reported gains, and we show that its graph-autoencoder label
+embeddings place sibling classes on nearly parallel directions. A
+sibling-repulsive autoencoder removes this collapse, but in a paired three-seed
+evaluation the repaired prototypes add nothing over random ones: the small gain
+we measure ($+0.002$ AUPRC, 25 of 27 datasets) comes from nearest-neighbor
+retrieval in a contrastive embedding.
+\end{abstract}
