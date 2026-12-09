@@ -33,6 +33,9 @@ python -m hmc.main --dataset_name wos --method global --device cuda \
 
 O manuscrito é `docs/hmc-paper/main.tex`, um repositório git próprio (fora do versionamento do
 hmc-torch), com `make pdf` / `make check` no seu `Makefile`. Não há outra versão do paper no repo.
+As specs de tarefas (`NN-nome.md`) e os planos de pesquisa ficam no repositório privado
+`Sette/hmc-phd` (`~/git/phd`, pastas `specs/` e `plans/`), não aqui; os caminhos que elas citam
+(`output/`, `experiments/`) são deste repositório.
 
 ---
 

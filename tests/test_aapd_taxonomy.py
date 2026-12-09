@@ -5,7 +5,7 @@ the 6 top-level fields plus the 91 sub-fields listed in ``AAPD_AREAS``.
 These tests pin that shape so the taxonomy constant, the docstrings and the
 paper cannot drift apart again: the canonical SGM release of AAPD is
 coarser (54 labels, 6 + 48), which is where the older "6 + 48" figures in
-the module docstrings and docs/expansao_dados.md came from.
+the module docstrings and plans/expansao_dados.md in the hmc-phd repository came from.
 """
 
 import pytest

@@ -597,15 +597,16 @@ bottleneck. (iv) \emph{Report raw and reconciled metrics separately}.
 
 \textbf{Limitations and threats to validity.} First, reconciliation gains are
 consistent in sign (Wilcoxon $p < 10^{-5}$) but small in magnitude (median
-$+0.0016$ AUPRC), and the 27 datasets are not independent: the FunCat and GO
-suites annotate the same genes. We read the pooled test as descriptive. On EUR-Lex 57K, 29\% of
+$+0.0016$ AUPRC), and the 27 datasets are not independent (FunCat and GO
+annotate the same genes), so we read the pooled test as descriptive. On EUR-Lex 57K, 29\% of
 evaluated labels are internal, yet reconciliation modifies 10.7\% of internal
 scores because the classifier is already largely coherent. Second, ArXiv and
 AAPD use 64/16/20 splits, whereas WOS and EUR-Lex use standard splits; RCV1-V2
-is evaluated through the open LYRL2004 release as a structural diagnostic, and
-raw Reuters XML is not used. Third, we mitigate external-baseline reliance by
+is evaluated through the open LYRL2004 release as a structural diagnostic. Third, we mitigate external-baseline reliance by
 reimplementing HPT on WOS ($0.8691 \pm 0.0023$), reproducing C-HMCNN within
-$0.003$ AUPRC on FunCat, and auditing Surj across 25 configurations.
+$0.003$ AUPRC on FunCat, and auditing Surj across 25 configurations. Fourth, with frozen ESM-2 embeddings on the two yeast datasets,
+HMCN-F stays about $0.015$ AUPRC above our BCE model, also on splits rebuilt by
+sequence-identity clustering.
 
 \section{Conclusion}
 \label{sec:conclusion}
