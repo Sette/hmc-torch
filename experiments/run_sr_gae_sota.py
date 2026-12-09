@@ -54,6 +54,10 @@ OUT_DIR = "output/sr_gae_paired"
 # ``output/protocol_esm2`` so that ESM-2 features never reuse the epochs of the benchmark features.
 PROTOCOL_DIR = os.environ.get("HMC_PROTOCOL_DIR", "output/protocol")
 SEEDS = (0, 42, 123)
+# ``HMC_FORCE_GAMMA`` (e.g. ``0.05``) fixes the prototype weight and always applies the blend, so the
+# prototypes enter the scores even when validation would give them zero weight (spec 41 control).
+# beta, k and the temperature are still chosen on validation; the default behaviour is unchanged.
+FORCE_GAMMA = os.environ.get("HMC_FORCE_GAMMA")
 GROUPS = {"funcat": FUNCAT, "others": OTHERS, "go": GO, "text": TEXT}
 
 
@@ -170,7 +174,7 @@ def _fit_proto_and_knn_blend(
     sparse_r = data["sparse_r"]
     s_val_t = torch.from_numpy(s_val_g).to(device)
     base_rec_t = sparse_r.reconcile(s_val_t)[:, eval_cols]
-    best_auprc = auprc(y_val_flat, base_rec_t)
+    best_auprc = -1.0 if FORCE_GAMMA else auprc(y_val_flat, base_rec_t)
     best_cfg = {"gamma_proto": 0.0, "beta": 0.0, "k": 25, "temp": 0.1, "val_auprc": best_auprc}
 
     # 1. Prototype cosine probability p_proto = sigmoid(4.0 * (u @ z_norm.T))
@@ -180,7 +184,7 @@ def _fit_proto_and_knn_blend(
     for k, temp in ((15, 0.08), (25, 0.10), (40, 0.15)):
         knn_val = contrastive_knn_predict(u_tr, y_tr, u_val_g, k=k, temp=temp)
         knn_val_t = torch.from_numpy(knn_val).to(device)
-        for gamma in (0.0, 0.02, 0.05):
+        for gamma in ((float(FORCE_GAMMA),) if FORCE_GAMMA else (0.0, 0.02, 0.05)):
             for beta in (0.0, 0.02, 0.04, 0.06, 0.10, 0.15):
                 if gamma == 0.0 and beta == 0.0:
                     continue
