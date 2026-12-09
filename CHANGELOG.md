@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.5.0](https://github.com/Sette/hmc-torch/compare/hmc-torch-v0.4.1...hmc-torch-v0.5.0) (2026-12-05)
+
+
+### Features
+
+* **experiments:** ✨ run all project methods on frozen ESM-2 features ([#124](https://github.com/Sette/hmc-torch/issues/124)) ([#127](https://github.com/Sette/hmc-torch/issues/127)) ([693f5b8](https://github.com/Sette/hmc-torch/commit/693f5b83a3001c330fda63c85743eb9b8c5f74a2))
+
+## [0.4.1](https://github.com/Sette/hmc-torch/compare/hmc-torch-v0.4.0...hmc-torch-v0.4.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **datasets:** 🐛 silence pylint 4 invalid-name on module flag ([ce16731](https://github.com/Sette/hmc-torch/commit/ce167314d7f33253c08c1b3657fa7594758e93f1))
+
+
+### Documentation
+
+* **specs:** 📝 point kbs esm-2 section to the esm-2 writing rule ([44c0ec3](https://github.com/Sette/hmc-torch/commit/44c0ec39785c48e0f39a403d5d32f48828c7b832))
+* **specs:** 📝 record esm-2 phase 2 results, hp grid and writing rule ([09213d4](https://github.com/Sette/hmc-torch/commit/09213d448c152c39a269bec3e7faccf3e5c62b91))
+
+## [0.4.0](https://github.com/Sette/hmc-torch/compare/hmc-torch-v0.3.0...hmc-torch-v0.4.0) (2026-11-27)
+
+
+### Features
+
+* **experiments:** ✨ add scripts for ESM-2 baselines and hyperparameter grid search ([b55a036](https://github.com/Sette/hmc-torch/commit/b55a03665b5785523307a6378ae622c1a75e8b73))
+* **features:** ✨ add yeast ORF mapping and ORF-based protein features ([a3a8d90](https://github.com/Sette/hmc-torch/commit/a3a8d9038acda7d2a80ea1886d99c66f39525d95))
+* **features:** ✨ add yeast ORF mapping and ORF-based protein features ([#97](https://github.com/Sette/hmc-torch/issues/97)) ([ce51f2c](https://github.com/Sette/hmc-torch/commit/ce51f2cdb64c1faed24555c43ee467ac6aac70d1))
+
 ## [0.3.0](https://github.com/Sette/hmc-torch/compare/hmc-torch-v0.2.0...hmc-torch-v0.3.0) (2026-11-24)
 
 
