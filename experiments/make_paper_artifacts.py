@@ -245,7 +245,7 @@ def main():
     families = [("Text", [t for t in TEXT if t in S]),
                 ("FunCat", [f"{d}_FUN" for d in FUNCAT if f"{d}_FUN" in S]),
                 ("GO", [f"{d}_GO" for d in GO if f"{d}_GO" in S]),
-                ("Other", [f"{d}_others" for d in OTHERS if f"{d}_others" in S])]
+                ("Cross-domain", [f"{d}_others" for d in OTHERS if f"{d}_others" in S])]
     families = [(f, ds) for f, ds in families if ds]
 
     # Decomposition: delta of each arm vs plain BCE (raw), per family.
@@ -275,11 +275,11 @@ def main():
         plt.close(fig)
 
     # Structure: reconciliation gain vs how much room the hierarchy leaves.
-    fam_color = {"Text": "#1a5276", "FunCat": "#f39c12", "GO": "#27ae60", "Other": "#8e44ad"}
+    fam_color = {"Text": "#1a5276", "FunCat": "#f39c12", "GO": "#27ae60", "Cross-domain": "#8e44ad"}
 
     def fam_of(n):
         return "FunCat" if n.endswith("_FUN") else "GO" if n.endswith("_GO") else \
-            "Other" if n.endswith("_others") else "Text"
+            "Cross-domain" if n.endswith("_others") else "Text"
     from scipy.stats import spearmanr  # pylint: disable=import-outside-toplevel
 
     pts = {n: s_ for n, s_ in S.items() if "delta_rec_auprc" in s_ and "changed_share" in s_.get("structure", {})}
@@ -289,7 +289,7 @@ def main():
         st["mean_raise"] = st["changed_share"] * st["mean_change"] * st["internal_label_share"]
     if pts:
         panels = [("internal_positive_share", "positive labels on internal nodes", False),
-                  ("mean_raise", "average raise per evaluated score", True)]
+                  ("mean_raise", "average score raise per evaluated node", True)]
         summary["structure_spearman"] = {}
         fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.8))
         for ax, (key, label, logx) in zip(axes, panels):
@@ -303,16 +303,19 @@ def main():
                 if sel:
                     ax.scatter([p[0] for p in sel], [p[1] for p in sel], color=c, s=16, label=fam)
                     for x_, y_, n in sel:
-                        if fam in ("Text", "Other"):
+                        if fam in ("Text", "Cross-domain"):
+                            # imclef07a/d share an x on the left panel: push one label down.
+                            dy = -7 if (n == "imclef07d_others" and not logx) else 2
                             ax.annotate(n.replace("_others", ""), (x_, y_), fontsize=6,
-                                        xytext=(3, 2), textcoords="offset points")
+                                        xytext=(3, dy), textcoords="offset points")
             ax.axhline(0, color="k", lw=0.6)
             ax.set_xlabel(label)
             ax.set_title(f"Spearman ρ = {rho:.2f} (p = {pval:.3f})", fontsize=8)
             if logx:
                 ax.set_xscale("log")
         axes[0].set_ylabel("Δ AUPRC from reconciliation")
-        axes[1].legend(fontsize=7, frameon=False, loc="upper right")
+        # Upper middle of the left panel is empty; on the right the legend hid eurlex.
+        axes[0].legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(0.58, 1.0))
         fig.tight_layout()
         fig.savefig(os.path.join(fig_dir, "fig_structure.pdf"), bbox_inches="tight")
         plt.close(fig)
