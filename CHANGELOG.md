@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/Sette/hmc-torch/compare/hmc-torch-v0.5.0...hmc-torch-v0.5.1) (2026-12-15)
+
+
+### Documentation
+
+* **paper:** 📝 move manuscripts to hmc-phd and fix paper figures ([#134](https://github.com/Sette/hmc-torch/issues/134)) ([12612db](https://github.com/Sette/hmc-torch/commit/12612db04dbeddccef695f1546b1e27d185d558f))
+
 ## [0.5.0](https://github.com/Sette/hmc-torch/compare/hmc-torch-v0.4.1...hmc-torch-v0.5.0) (2026-12-05)
 
 
