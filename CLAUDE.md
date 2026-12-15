@@ -31,10 +31,11 @@ python -m hmc.main --dataset_name wos --method global --device cuda \
   --dataset_path ./data --output_path ./output --consistency_loss none
 ```
 
-O manuscrito é `docs/hmc-paper/main.tex`, um repositório git próprio (fora do versionamento do
-hmc-torch), com `make pdf` / `make check` no seu `Makefile`. Não há outra versão do paper no repo.
+Os manuscritos (IJCNN, KBS, **IEEE Access**, tese) ficam em `~/git/phd/hmc-phd/<pasta>` (`hmc-paper-ijcnn`,
+`hmc-paper`, `hmc-paper-access`, `tese`), cada um um repositório git próprio; o mapa completo está em
+`~/git/phd/hmc-phd/CLAUDE.md`. Não há versão do paper neste repo.
 As specs de tarefas (`NN-nome.md`) e os planos de pesquisa ficam no repositório privado
-`Sette/hmc-phd` (`~/git/phd`, pastas `specs/` e `plans/`), não aqui; os caminhos que elas citam
+`Sette/hmc-phd` (`~/git/phd/hmc-phd`, pastas `specs/` e `plans/`), não aqui; os caminhos que elas citam
 (`output/`, `experiments/`) são deste repositório.
 
 ---
@@ -172,7 +173,7 @@ Exigem `PYTHONPATH=src` e gravam em `./output/`. **Todos os números do paper v�
 | `run_sr_gae_sota.py --group {funcat,go,others,text,all}` | `output/sr_gae_paired/<dataset>.json`: avaliação pareada (3 seeds, um tronco por seed) do blend H-MLCL+H-KNN com protótipos SR-GAE e com protótipos aleatórios; toda seleção na validação |
 | `run_sr_gae_depth.py` | `output/sr_gae_depth/`: offsets por profundidade (DepthCal) sobre o blend, ajustados na validação; F1 global e nos níveis profundos |
 | `measure_dense_r_memory.py --dataset seq_GO` | `output/scaling/dense_r_memory.json`: pico de memória de GPU de um passo de reconciliação (denso float64/float32 × esparso, com e sem backward) por batch; sustenta as afirmações de escala no GO |
-| `make_paper_artifacts.py --paper_dir docs/hmc-paper` | `data/protocol_summary.json`, `tables/*.tex`, figuras do paper e estatísticas (Friedman/Nemenyi, Wilcoxon, Spearman) |
+| `make_paper_artifacts.py --paper_dir ~/git/phd/hmc-phd/hmc-paper` | `data/protocol_summary.json`, `tables/*.tex`, figuras do paper e estatísticas (Friedman/Nemenyi, Wilcoxon, Spearman) |
 
 `output/protocol/run_all.sh` roda a bateria inteira (~10–12 h numa RTX 3060, a maior parte no E2E).
 `run_protocol.py` pula datasets cujo JSON já existe — apague o arquivo para refazer.
